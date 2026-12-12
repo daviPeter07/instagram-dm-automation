@@ -1,4 +1,4 @@
-package com.syncforge.automation.tenancy;
+package com.syncforge.automation.tenancy.config;
 
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;

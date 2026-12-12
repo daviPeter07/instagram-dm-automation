@@ -3,21 +3,20 @@ package com.syncforge.automation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.syncforge.automation.support.IntegrationTest;
+import com.syncforge.automation.support.TestTenants;
 import com.syncforge.automation.tenancy.TenantResolver;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class AutomationApplicationTests {
 
-    static final UUID SYNCFORGE = UUID.fromString("7a3d1f0e-5b2c-4c8e-9f41-2e6b8d0c9a11");
+    static final UUID SYNCFORGE = TestTenants.SYNCFORGE.value();
 
     @Autowired
     TenantResolver tenantResolver;

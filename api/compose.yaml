@@ -1,4 +1,17 @@
-# Sobe o banco e a API.
+# Sobe o banco, a API e o worker da fila.
+x-app: &app
+  build: .
+  image: automation-api
+  restart: unless-stopped
+  stop_grace_period: 30s
+
+x-app-env: &app-env
+  DB_URL: jdbc:postgresql://db:5432/automation
+  DB_USER: ${DB_USER:-automation}
+  DB_PASSWORD: ${DB_PASSWORD:-automation}
+  # Chave pública, só para desenvolvimento. Produção exige uma própria (compose.prod.yaml).
+  TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-ZGV2LW9ubHktaW5zZWN1cmUta2V5LTAxMjM0NTY3ODk=}
+
 services:
   db:
     image: postgres:17-alpine
@@ -18,17 +31,33 @@ services:
     restart: unless-stopped
 
   api:
-    build: .
+    <<: *app
     environment:
-      DB_URL: jdbc:postgresql://db:5432/automation
-      DB_USER: ${DB_USER:-automation}
-      DB_PASSWORD: ${DB_PASSWORD:-automation}
+      <<: *app-env
+      META_IG_USER_ID: ${META_IG_USER_ID:-}
+      META_IG_USERNAME: ${META_IG_USERNAME:-}
+      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN:-}
+      META_TOKEN_ISSUED_AT: ${META_TOKEN_ISSUED_AT:-}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "8080:8080"
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    environment:
+      <<: *app-env
+      SPRING_PROFILES_ACTIVE: worker
+    # A API aplica as migrações e cadastra a conta antes de a fila ser consumida.
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   db-data:

@@ -1,5 +1,6 @@
-package com.syncforge.automation.tenancy;
+package com.syncforge.automation.tenancy.entity;
 
+import com.syncforge.automation.tenancy.TenantId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

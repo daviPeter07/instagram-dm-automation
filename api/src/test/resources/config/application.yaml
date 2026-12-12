@@ -1,0 +1,4 @@
+# Soma ao application.yaml principal. Chave só de teste.
+app:
+  meta:
+    token-encryption-key: dGVzdC1vbmx5LWluc2VjdXJlLWtleS0xMjM0NTY3ODk=

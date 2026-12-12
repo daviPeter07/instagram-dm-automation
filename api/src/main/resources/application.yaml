@@ -32,3 +32,10 @@ management:
 app:
   tenant:
     fixed-slug: ${APP_TENANT_SLUG:syncforge}
+  meta:
+    token-encryption-key: ${TOKEN_ENCRYPTION_KEY:}
+    account:
+      ig-user-id: ${META_IG_USER_ID:}
+      username: ${META_IG_USERNAME:}
+      access-token: ${META_ACCESS_TOKEN:}
+      token-issued-at: ${META_TOKEN_ISSUED_AT:}

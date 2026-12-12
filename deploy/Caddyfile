@@ -1,0 +1,26 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# A Meta não envia senha; a API valida a assinatura de cada chamada.
+	@webhook path /webhooks/meta
+	handle @webhook {
+		reverse_proxy api:8080
+	}
+
+	# Só GET/HEAD: o Next encaminha Server Actions entre rotas, então um POST
+	# liberado aqui permitiria usar o painel sem senha.
+	@public {
+		method GET HEAD
+		path /privacidade /termos /exclusao-de-dados /_next/static/*
+	}
+	handle @public {
+		reverse_proxy web:3000
+	}
+
+	handle {
+		basic_auth {
+			{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		}
+		reverse_proxy web:3000
+	}
+}

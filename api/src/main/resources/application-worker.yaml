@@ -1,0 +1,4 @@
+# Perfil do processo que consome a fila: SPRING_PROFILES_ACTIVE=worker
+app:
+  worker:
+    enabled: true

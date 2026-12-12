@@ -1,0 +1,62 @@
+package com.syncforge.automation.meta.usecase;
+
+import com.syncforge.automation.meta.dto.ConnectAccountCommand;
+import com.syncforge.automation.meta.dto.ConnectAccountResult;
+import com.syncforge.automation.meta.entity.InstagramAccount;
+import com.syncforge.automation.meta.repository.InstagramAccountRepository;
+import com.syncforge.automation.meta.service.TokenCipher;
+import java.time.Instant;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Cria a conta ou troca o token dela. Um token mais antigo que o gravado é ignorado. */
+@Service
+public class ConnectInstagramAccountUseCase {
+
+    private final InstagramAccountRepository accounts;
+    private final TokenCipher cipher;
+
+    ConnectInstagramAccountUseCase(InstagramAccountRepository accounts, TokenCipher cipher) {
+        this.accounts = accounts;
+        this.cipher = cipher;
+    }
+
+    @Transactional
+    public ConnectAccountResult execute(ConnectAccountCommand command) {
+        InstagramAccount account = accounts.findByIgUserId(command.igUserId())
+                .orElseGet(() -> new InstagramAccount(command.tenantId(), command.igUserId()));
+
+        if (!account.belongsTo(command.tenantId())) {
+            return ConnectAccountResult.OWNED_BY_ANOTHER_TENANT;
+        }
+        if (keepsStoredToken(account, command)) {
+            return ConnectAccountResult.UNCHANGED;
+        }
+        requireValid(command.tokenIssuedAt());
+
+        account.connect(command.username(), cipher.encrypt(command.accessToken()), command.tokenIssuedAt());
+        accounts.save(account);
+        return ConnectAccountResult.CONNECTED;
+    }
+
+    private boolean keepsStoredToken(InstagramAccount account, ConnectAccountCommand command) {
+        if (account.hasTokenIssuedAfter(command.tokenIssuedAt())) {
+            // Se a chave mudou, é melhor falhar agora do que na primeira DM.
+            cipher.decrypt(account.getAccessTokenEncrypted());
+            return true;
+        }
+        return account.hasTokenIssuedAt(command.tokenIssuedAt())
+                && cipher.matches(command.accessToken(), account.getAccessTokenEncrypted());
+    }
+
+    private static void requireValid(Instant issuedAt) {
+        Instant now = Instant.now();
+        if (issuedAt.isAfter(now)) {
+            throw new IllegalStateException("META_TOKEN_ISSUED_AT está no futuro: " + issuedAt);
+        }
+        if (!issuedAt.plus(InstagramAccount.TOKEN_LIFETIME).isAfter(now)) {
+            throw new IllegalStateException(
+                    "O token da Meta emitido em %s já venceu. Gere outro no painel da Meta".formatted(issuedAt));
+        }
+    }
+}
