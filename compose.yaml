@@ -1,0 +1,8 @@
+# Sobe tudo: banco + API (api/compose.yaml) e painel (web/compose.yaml).
+#   docker compose up --build
+name: automacao-instagram
+
+include:
+  - path: api/compose.yaml
+  - path: web/compose.yaml
+    env_file: compose.root.env

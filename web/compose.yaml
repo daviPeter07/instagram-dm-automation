@@ -1,0 +1,11 @@
+# Sobe só o painel. A API precisa estar rodando (ex.: `docker compose up` em ../api).
+services:
+  web:
+    build: .
+    environment:
+      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://host.docker.internal:8080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

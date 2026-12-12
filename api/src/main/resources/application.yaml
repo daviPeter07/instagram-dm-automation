@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: automation-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/automation}
+    username: ${DB_USER:automation}
+    password: ${DB_PASSWORD:automation}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  tenant:
+    fixed-slug: ${APP_TENANT_SLUG:syncforge}
