@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
+ * @param baseUrl o login unificado, único disponível para apps novos desde 2026, usa {@code graph.facebook.com}
  * @param mediaFields campos pedidos por post. {@code caption} só consta na documentação do login via
  *     Facebook; se a Meta recusar, basta tirar daqui
  * @param maxPosts quantos posts buscar, do mais novo para o mais antigo
@@ -15,7 +16,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app.meta.graph-api")
 public record GraphApiProperties(
-        @DefaultValue("https://graph.instagram.com") String baseUrl,
+        @DefaultValue("https://graph.facebook.com") String baseUrl,
         @DefaultValue("v27.0") String version,
         @DefaultValue("5s") Duration connectTimeout,
         @DefaultValue("15s") Duration readTimeout,
