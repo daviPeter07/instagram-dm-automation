@@ -7,17 +7,17 @@
 
 🇧🇷 **Português** · [🇺🇸 English](#english)
 
-Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema envia **uma única** DM com link e WhatsApp para quem comentou. Por SyncForge.
+Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema envia **uma única** DM para quem comentou, com a mensagem que você escreveu para aquela automação. Link do produto e WhatsApp são opcionais. Por SyncForge.
 
 **Sumário:** [Como funciona](#como-funciona) · [Status](#status) · [Estrutura](#estrutura) · [Como rodar](#como-rodar) · [Variáveis de ambiente](#variáveis-de-ambiente) · [Conta do Instagram](#conta-do-instagram) · [Painel](#painel) · [Produção](#produção) · [Licença](#licença)
 
 ## Como funciona
 
 ```
-comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker ──► DM única com link e WhatsApp
+comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker ──► DM única com a sua mensagem
 ```
 
-1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, texto da DM com link e WhatsApp, e revisão.
+1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, mensagem da DM (texto livre, com link e WhatsApp opcionais) e revisão.
 2. A Meta avisa a API pelo webhook a cada comentário novo.
 3. A API coloca o trabalho numa fila guardada no próprio Postgres; o worker processa com retry.
 4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM daquela automação, o worker manda a DM. Por enquanto o sistema não responde no comentário.
@@ -151,7 +151,7 @@ Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API
 O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
 
 - **Visão geral** (`/`): DMs enviadas, pessoas alcançadas, automações ativas e falhas em 7, 30 ou 90 dias, comparadas com o período anterior; DMs por dia e um gráfico por automação. Fica zerada até as DMs começarem a sair.
-- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto, link e WhatsApp) e revisão.
+- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais) e revisão.
 - **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
 
 A busca de posts roda no worker, então ele precisa estar no ar. O envio das respostas chega na fase 2B.
@@ -178,17 +178,17 @@ Guarde uma cópia de `TOKEN_ENCRYPTION_KEY`: sem ela o token gravado não pode s
 
 ## English
 
-Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it sends **a single** DM with a link and WhatsApp to the person who commented. By SyncForge.
+Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it sends **a single** DM to the person who commented, with the message you wrote for that automation. A product link and WhatsApp are optional. By SyncForge.
 
 **Contents:** [How it works](#how-it-works) · [Status](#status-1) · [Layout](#layout) · [Running](#running) · [Environment variables](#environment-variables) · [Instagram account](#instagram-account) · [Panel](#panel) · [Production](#production) · [License](#license)
 
 ### How it works
 
 ```
-post comment ──► Meta webhook ──► queue (Postgres) ──► worker ──► one-time DM with link and WhatsApp
+post comment ──► Meta webhook ──► queue (Postgres) ──► worker ──► one-time DM with your message
 ```
 
-1. You set up an automation in the panel, in 4 steps: post, keyword, DM text with link and WhatsApp, and review.
+1. You set up an automation in the panel, in 4 steps: post, keyword, DM message (free text, with an optional link and WhatsApp) and review.
 2. Meta notifies the API through the webhook on every new comment.
 3. The API puts the work on a queue stored in Postgres itself; the worker processes it with retries.
 4. If the comment has the keyword and the person has not had that automation's DM yet, the worker sends the DM. For now the system does not reply on the comment.
@@ -306,7 +306,7 @@ To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreat
 The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
 
 - **Visão geral** (`/`): DMs sent, people reached, active automations and failures over 7, 30 or 90 days, compared with the previous period; DMs per day and a chart per automation. It stays at zero until DMs start going out.
-- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (text, link and WhatsApp) and review.
+- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp) and review.
 - **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
 
 Posts are fetched by the worker, so it must be running. Sending the replies arrives in phase 2B.
