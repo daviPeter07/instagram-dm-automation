@@ -6,6 +6,7 @@ import com.syncforge.automation.engagement.dto.DashboardResponse.Day;
 import com.syncforge.automation.engagement.dto.DashboardResponse.Totals;
 import com.syncforge.automation.tenancy.TenantId;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -38,7 +39,8 @@ public class DashboardQuery {
         LocalDate to = LocalDate.ofInstant(now, zone);
         LocalDate from = to.minusDays(days - 1L);
         Instant start = from.atStartOfDay(zone).toInstant();
-        Instant previousStart = from.minusDays(days).atStartOfDay(zone).toInstant();
+        // O período atual termina agora; o anterior tem o mesmo tamanho, para a comparação ser justa.
+        Instant previousStart = start.minus(Duration.between(start, now));
 
         return new DashboardResponse(
                 from,
@@ -55,7 +57,7 @@ public class DashboardQuery {
                           (select count(*) from private_replies p
                             where p.tenant_id = :tenant and %1$s) as dms_sent,
                           (select count(distinct c.author_ig_id) from private_replies p
-                            join comment_events c on c.id = p.comment_event_id
+                            join comment_events c on c.id = p.comment_event_id and c.tenant_id = p.tenant_id
                             where p.tenant_id = :tenant and %1$s) as people_reached,
                           (select count(*) from private_replies p
                             where p.tenant_id = :tenant and %2$s) as failures,

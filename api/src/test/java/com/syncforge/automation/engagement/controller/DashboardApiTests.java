@@ -93,6 +93,39 @@ class DashboardApiTests {
     }
 
     @Test
+    void previousPeriodHasTheSameLengthAsTheCurrentOne() throws Exception {
+        Instant now = Instant.now();
+        Instant start = LocalDate.now(MANAUS).minusDays(6).atStartOfDay(MANAUS).toInstant();
+        Duration elapsed = Duration.between(start, now);
+        reply(operis, "ana", "SENT", start.minus(elapsed).plus(Duration.ofMinutes(5)));
+        reply(operis, "bia", "SENT", start.minus(elapsed).minus(Duration.ofMinutes(5)));
+
+        mvc.perform(get("/api/dashboard").param("days", "7").param("zone", "America/Manaus"))
+                .andExpect(jsonPath("$.previous.dmsSent").value(1));
+    }
+
+    @Test
+    void peopleReachedOnlyReadsCommentsOfTheSameTenant() throws Exception {
+        jdbc.update("insert into tenants (id, slug, name) values (?, 'outro', 'Outro')", OTHER_TENANT);
+        UUID otherAccount = insertAccount(OTHER_TENANT, "ig-2");
+        UUID foreignComment = comment(OTHER_TENANT, otherAccount, null, "ana", Instant.now());
+        UUID ownComment = comment(SYNCFORGE.value(), account, operis, "bia", Instant.now());
+        UUID lead = jdbc.queryForObject("""
+                insert into leads (tenant_id, instagram_account_id, automation_id, author_ig_id,
+                                   origin_comment_event_id, origin_media_id, status)
+                values (?, ?, ?, 'bia', ?, 'post-1', 'CONTACTED') returning id
+                """, UUID.class, SYNCFORGE.value(), account, operis, ownComment);
+        jdbc.update("""
+                insert into private_replies (tenant_id, lead_id, comment_event_id, status, sent_at)
+                values (?, ?, ?, 'SENT', now())
+                """, SYNCFORGE.value(), lead, foreignComment);
+
+        mvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.totals.dmsSent").value(1))
+                .andExpect(jsonPath("$.totals.peopleReached").value(0));
+    }
+
+    @Test
     void peopleReachedCountsEachAuthorOnce() throws Exception {
         Instant now = Instant.now();
         reply(operis, "ana", "SENT", now);
