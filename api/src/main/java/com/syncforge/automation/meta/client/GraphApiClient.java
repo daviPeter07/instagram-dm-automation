@@ -17,6 +17,7 @@ import java.util.function.Function;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -84,25 +85,39 @@ public class GraphApiClient {
 
     /** Resposta privada ao comentário. Nunca lança exceção: cada desfecho vira um {@link SendResult}. */
     public SendResult sendPrivateReply(String igUserId, String token, String commentId, String text) {
-        String body;
+        String request;
         try {
-            body = http.post()
+            request = json.writeValueAsString(
+                    Map.of("recipient", Map.of("comment_id", commentId), "message", Map.of("text", text)));
+        } catch (JacksonException e) {
+            return new SendResult.Rejected("Não deu para montar a DM");
+        }
+        ResponseEntity<String> response;
+        try {
+            response = http.post()
                     .uri(uri -> uri.path("/{version}/{user}/messages").build(properties.version(), igUserId))
                     .headers(headers -> headers.setBearerAuth(token))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(json.writeValueAsString(
-                            Map.of("recipient", Map.of("comment_id", commentId), "message", Map.of("text", text))))
+                    .body(request)
                     .retrieve()
-                    .body(String.class);
+                    .toEntity(String.class);
         } catch (RestClientResponseException e) {
             return refusal(e, token);
         } catch (RestClientException e) {
             return noAnswer(e, token);
+        } catch (RuntimeException e) {
+            return new SendResult.Unknown("Erro inesperado ao falar com a Meta: " + e.getClass().getSimpleName());
         }
-        return new SendResult.Sent(messageId(body));
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            return new SendResult.Unknown("A Meta respondeu " + response.getStatusCode().value());
+        }
+        return new SendResult.Sent(messageId(response.getBody()));
     }
 
-    /** A Meta respondeu com erro: a DM não saiu, a não ser num 5xx sem explicação. */
+    /**
+     * A Meta respondeu com erro. Um 5xx nunca prova que a DM não saiu, então vira desconhecido; só o limite de
+     * chamadas e os erros que a Meta marca como passageiros podem ser tentados de novo.
+     */
     private static SendResult refusal(RestClientResponseException e, String token) {
         int status = e.getStatusCode().value();
         GraphError.Detail error = readError(e);
@@ -116,7 +131,11 @@ public class GraphApiClient {
         if (error.code() != null && error.code() == INVALID_TOKEN_CODE) {
             return new SendResult.AccountDisconnected(reason);
         }
-        if (status == 429 || status >= 500 || RATE_LIMIT_CODES.contains(error.code())
+        if (status >= 500) {
+            return new SendResult.Unknown(reason);
+        }
+        if (status == 429
+                || (error.code() != null && RATE_LIMIT_CODES.contains(error.code()))
                 || Boolean.TRUE.equals(error.isTransient())) {
             return new SendResult.TryAgain(reason);
         }

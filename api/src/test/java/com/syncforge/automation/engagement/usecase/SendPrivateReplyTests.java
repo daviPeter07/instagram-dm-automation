@@ -15,6 +15,7 @@ import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.syncforge.automation.engagement.service.PrivateReplyStore;
 import com.syncforge.automation.engagement.worker.SendPrivateReplyJobHandler;
 import com.syncforge.automation.jobs.Job;
 import com.syncforge.automation.jobs.JobOutcome;
@@ -63,6 +64,9 @@ class SendPrivateReplyTests {
 
     @Autowired
     ProcessCommentUseCase processComment;
+
+    @Autowired
+    PrivateReplyStore store;
 
     @Autowired
     ConnectInstagramAccountUseCase connectAccount;
@@ -135,13 +139,76 @@ class SendPrivateReplyTests {
     }
 
     @Test
-    void aServerErrorFromMetaIsTriedAgain() throws Exception {
+    void aServerErrorFromMetaIsUnknownEvenWithAnExplanation() throws Exception {
+        // A Meta pode ter entregue a DM e mesmo assim responder 5xx: reenviar arriscaria DM em dobro.
         meta.stubFor(post(urlPathEqualTo(PATH)).willReturn(metaError(500, 2, "Service temporarily unavailable")));
         UUID reply = pendingReply("ana-id");
+
+        assertThat(send(reply)).isInstanceOf(JobOutcome.Done.class);
+
+        assertUnknown();
+    }
+
+    @Test
+    void anErrorWithoutCodeIsARefusal() throws Exception {
+        meta.stubFor(post(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(403)
+                .withHeader("Content-Type", "application/json").withBody("{\"error\": {\"message\": \"Blocked\"}}")));
+        UUID reply = pendingReply("ana-id");
+
+        assertThat(send(reply)).isInstanceOf(JobOutcome.Done.class);
+
+        assertThat(replyStatus()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void aRedirectIsUnknown() throws Exception {
+        meta.stubFor(post(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(302).withHeader("Location", "/outro")));
+        UUID reply = pendingReply("ana-id");
+
+        assertThat(send(reply)).isInstanceOf(JobOutcome.Done.class);
+
+        assertUnknown();
+    }
+
+    @Test
+    void aFailureBeforeCallingMetaKeepsTheDmWaiting() throws Exception {
+        UUID reply = pendingReply("ana-id");
+        jdbc.update("update instagram_accounts set access_token_encrypted = '\\x0102'");
 
         assertThat(catchThrowable(() -> send(reply))).isNotNull();
 
         assertThat(replyStatus()).isEqualTo("PENDING");
+        meta.verify(0, postRequestedFor(urlPathEqualTo(PATH)));
+    }
+
+    @Test
+    void aDmStuckSendingAfterTheJobDiedBecomesUnknown() throws Exception {
+        UUID reply = pendingReply("ana-id");
+        jdbc.update("update private_replies set status = 'SENDING', started_at = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofHours(1))));
+
+        store.releaseStuckSends();
+
+        assertUnknown();
+    }
+
+    @Test
+    void aLateFailureDoesNotOverwriteAnUnknownDm() throws Exception {
+        pendingReply("ana-id");
+        jdbc.update("update private_replies set status = 'UNKNOWN'");
+        jdbc.update("update leads set status = 'UNKNOWN'");
+        PrivateReplyStore.Reply reply = jdbc.queryForObject("""
+                select p.id, p.lead_id, p.comment_event_id, p.instagram_account_id, c.comment_id, c.author_username,
+                       c.commented_at, l.automation_id, p.status
+                from private_replies p join comment_events c on c.id = p.comment_event_id join leads l on l.id = p.lead_id
+                """, (rs, i) -> new PrivateReplyStore.Reply(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6),
+                rs.getTimestamp(7).toInstant(), rs.getObject(8, UUID.class), rs.getString(9)));
+
+        store.failed(SYNCFORGE, reply, 10, "FAILED", "recusada");
+
+        assertThat(replyStatus()).isEqualTo("UNKNOWN");
+        assertThat(leadStatus()).isEqualTo("UNKNOWN");
     }
 
     @Test

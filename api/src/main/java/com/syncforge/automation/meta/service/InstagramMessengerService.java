@@ -9,10 +9,12 @@ import com.syncforge.automation.tenancy.TenantId;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Sem transação: a chamada à Meta pode demorar e não deve segurar uma conexão do banco. */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 class InstagramMessengerService implements InstagramMessenger {
 
@@ -33,10 +35,20 @@ class InstagramMessengerService implements InstagramMessenger {
             return new SendResult.AccountDisconnected("Conta do Instagram ausente ou desconectada");
         }
         byte[] usedToken = account.get().getAccessTokenEncrypted();
-        SendResult result =
-                graphApi.sendPrivateReply(account.get().getIgUserId(), cipher.decrypt(usedToken), commentId, text);
+        String token;
+        try {
+            token = cipher.decrypt(usedToken);
+        } catch (RuntimeException e) {
+            // Nada foi enviado: a DM pode esperar até a chave ser corrigida.
+            return new SendResult.TryAgain("Não deu para ler o token gravado. Confira a TOKEN_ENCRYPTION_KEY");
+        }
+        SendResult result = graphApi.sendPrivateReply(account.get().getIgUserId(), token, commentId, text);
         if (result instanceof SendResult.AccountDisconnected(String reason)) {
-            connections.disconnect(tenantId, accountId, usedToken, reason);
+            try {
+                connections.disconnect(tenantId, accountId, usedToken, reason);
+            } catch (RuntimeException e) {
+                log.error("Não deu para marcar a conta como desconectada", e);
+            }
         }
         return result;
     }

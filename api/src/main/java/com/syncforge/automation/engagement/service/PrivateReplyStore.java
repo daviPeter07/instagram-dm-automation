@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PrivateReplyStore {
 
     private static final Duration HOUR = Duration.ofHours(1);
+    /** Bem acima do lease de um job: até lá, quem pegar o job de novo resolve. */
+    private static final Duration STUCK_AFTER = Duration.ofMinutes(30);
 
     private final JdbcClient jdbc;
     private final AutomationMatcher matcher;
@@ -59,7 +61,15 @@ public class PrivateReplyStore {
      * já está gravada, então um worker que cair depois disso não reenvia.
      */
     public Claim claim(TenantId tenantId, UUID replyId) {
-        Optional<Reply> found = jdbc.sql("""
+        Optional<Reply> found = lock(tenantId, replyId);
+        if (found.isEmpty()) {
+            return new Claim.Finished();
+        }
+        return claim(tenantId, found.get());
+    }
+
+    private Optional<Reply> lock(TenantId tenantId, UUID replyId) {
+        return jdbc.sql("""
                         select p.id, p.lead_id, p.comment_event_id, p.instagram_account_id as account_id, c.comment_id,
                                c.author_username, coalesce(c.commented_at, c.received_at) as commented_at,
                                l.automation_id, p.status
@@ -73,10 +83,9 @@ public class PrivateReplyStore {
                 .param("tenant", tenantId.value())
                 .query(Reply.class)
                 .optional();
-        if (found.isEmpty()) {
-            return new Claim.Finished();
-        }
-        Reply reply = found.get();
+    }
+
+    private Claim claim(TenantId tenantId, Reply reply) {
         Instant now = clock.instant();
         switch (reply.status()) {
             case "PENDING" -> {}
@@ -136,6 +145,31 @@ public class PrivateReplyStore {
         return Optional.of(window.oldest().plus(HOUR));
     }
 
+    /**
+     * DMs que ficaram em {@code SENDING} porque o job morreu depois da reserva (acabaram as tentativas, lease
+     * vencido na última). Não dá para saber se saíram: viram {@code UNKNOWN}.
+     */
+    public int releaseStuckSends() {
+        record Stuck(UUID tenantId, UUID id) {}
+        var stuck = jdbc.sql("""
+                        select tenant_id, id from private_replies
+                        where status = 'SENDING' and started_at < :before
+                        """)
+                .param("before", Timestamp.from(clock.instant().minus(STUCK_AFTER)))
+                .query(Stuck.class)
+                .list();
+        int released = 0;
+        for (Stuck row : stuck) {
+            TenantId tenantId = TenantId.of(row.tenantId());
+            Optional<Reply> reply = lock(tenantId, row.id());
+            if (reply.isPresent() && "SENDING".equals(reply.get().status())) {
+                finish(tenantId, reply.get(), "UNKNOWN", "O envio parou no meio: não dá para saber se a DM chegou");
+                released++;
+            }
+        }
+        return released;
+    }
+
     /** A Meta aceitou. Vale mesmo que outro worker já tenha marcado como desconhecido. */
     public void sent(TenantId tenantId, Reply reply, int messageBytes) {
         Instant now = clock.instant();
@@ -172,12 +206,14 @@ public class PrivateReplyStore {
 
     /** Fim sem sucesso: {@code FAILED} (não saiu) ou {@code UNKNOWN} (não dá para saber). Nunca reenviada. */
     public void failed(TenantId tenantId, Reply reply, int messageBytes, String status, String reason) {
-        finish(tenantId, reply, status, reason);
-        log(tenantId, reply, messageBytes, false, reason);
+        if (finish(tenantId, reply, status, reason)) {
+            log(tenantId, reply, messageBytes, false, reason);
+        }
     }
 
-    private void finish(TenantId tenantId, Reply reply, String status, String reason) {
-        jdbc.sql("""
+    /** @return falso se a DM já tinha terminado: nada é alterado */
+    private boolean finish(TenantId tenantId, Reply reply, String status, String reason) {
+        int updated = jdbc.sql("""
                         update private_replies set status = :status, last_error = :reason, updated_at = now()
                         where id = :id and tenant_id = :tenant and status in ('PENDING', 'SENDING')
                         """)
@@ -186,9 +222,13 @@ public class PrivateReplyStore {
                 .param("id", reply.id())
                 .param("tenant", tenantId.value())
                 .update();
+        if (updated == 0) {
+            return false;
+        }
         leads.changeStatus(tenantId, reply.leadId(), "UNKNOWN".equals(status) ? LeadStatus.UNKNOWN : LeadStatus.FAILED);
         updateComment(tenantId, reply, "FAILED", reason);
         log.warn("DM do comentário {} terminou como {}: {}", reply.commentId(), status, reason);
+        return true;
     }
 
     private void updateComment(TenantId tenantId, Reply reply, String status, String reason) {
