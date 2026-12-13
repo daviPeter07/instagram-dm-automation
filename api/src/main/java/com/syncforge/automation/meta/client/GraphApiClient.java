@@ -1,32 +1,47 @@
 package com.syncforge.automation.meta.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.syncforge.automation.meta.SendResult;
 import com.syncforge.automation.meta.config.GraphApiProperties;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Chamadas à Graph API. O token vai só no cabeçalho, para não aparecer em URLs registradas em log. */
 @Component
 public class GraphApiClient {
 
     private static final int INVALID_TOKEN_CODE = 190;
+    /** Limites de chamadas da Graph API e do Instagram. */
+    private static final Set<Integer> RATE_LIMIT_CODES = Set.of(4, 17, 32, 613, 80002, 80006);
 
     private final GraphApiProperties properties;
     private final RestClient http;
 
-    GraphApiClient(GraphApiProperties properties) {
+    private final JsonMapper json;
+
+    GraphApiClient(GraphApiProperties properties, JsonMapper json) {
         this.properties = properties;
+        this.json = json;
         var requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
         requestFactory.setReadTimeout(properties.readTimeout());
@@ -66,6 +81,71 @@ public class GraphApiClient {
                 .queryParam("subscribed_fields", "comments")
                 .build(properties.version(), igUserId));
     }
+
+    /** Resposta privada ao comentário. Nunca lança exceção: cada desfecho vira um {@link SendResult}. */
+    public SendResult sendPrivateReply(String igUserId, String token, String commentId, String text) {
+        String body;
+        try {
+            body = http.post()
+                    .uri(uri -> uri.path("/{version}/{user}/messages").build(properties.version(), igUserId))
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(json.writeValueAsString(
+                            Map.of("recipient", Map.of("comment_id", commentId), "message", Map.of("text", text))))
+                    .retrieve()
+                    .body(String.class);
+        } catch (RestClientResponseException e) {
+            return refusal(e, token);
+        } catch (RestClientException e) {
+            return noAnswer(e, token);
+        }
+        return new SendResult.Sent(messageId(body));
+    }
+
+    /** A Meta respondeu com erro: a DM não saiu, a não ser num 5xx sem explicação. */
+    private static SendResult refusal(RestClientResponseException e, String token) {
+        int status = e.getStatusCode().value();
+        GraphError.Detail error = readError(e);
+        if (error == null) {
+            String reason = "A Meta respondeu " + status + " sem explicação";
+            return status == 429 ? new SendResult.TryAgain(reason)
+                    : status >= 500 ? new SendResult.Unknown(reason)
+                    : new SendResult.Rejected(reason);
+        }
+        String reason = "A Meta respondeu %d (código %s): %s".formatted(status, error.code(), redact(error.message(), token));
+        if (error.code() != null && error.code() == INVALID_TOKEN_CODE) {
+            return new SendResult.AccountDisconnected(reason);
+        }
+        if (status == 429 || status >= 500 || RATE_LIMIT_CODES.contains(error.code())
+                || Boolean.TRUE.equals(error.isTransient())) {
+            return new SendResult.TryAgain(reason);
+        }
+        return new SendResult.Rejected(reason);
+    }
+
+    /** Sem resposta: só é seguro tentar de novo se a conexão nem chegou a abrir. */
+    private static SendResult noAnswer(RestClientException e, String token) {
+        String reason = "Sem resposta da Meta: " + redact(e.getMessage(), token);
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException
+                    || cause instanceof UnknownHostException
+                    || cause instanceof HttpConnectTimeoutException) {
+                return new SendResult.TryAgain(reason);
+            }
+        }
+        return new SendResult.Unknown(reason);
+    }
+
+    private String messageId(String body) {
+        try {
+            return body == null ? null : json.readValue(body, SentMessage.class).messageId();
+        } catch (JacksonException unreadable) {
+            return null;
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record SentMessage(@JsonProperty("message_id") String messageId) {}
 
     private <T> T get(Class<T> type, String token, Function<UriBuilder, URI> uri) {
         return call(HttpMethod.GET, type, token, uri);
