@@ -44,7 +44,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
     save.mutate(toInput(form), {
       onSuccess: (saved) => {
         toast.success(saved.active ? "Automação salva e ativa" : "Automação salva como pausada");
-        router.push("/");
+        router.push("/posts");
       },
       onError: (problem) => {
         const fieldErrors = problem instanceof ApiProblem ? problem.errors : [];
@@ -274,7 +274,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
             <Button type="submit" size="lg" disabled={save.isPending}>
               {save.isPending ? "Salvando" : "Salvar automação"}
             </Button>
-            <LinkButton href="/" variant="outline">
+            <LinkButton href="/posts" variant="outline">
               Cancelar
             </LinkButton>
           </div>

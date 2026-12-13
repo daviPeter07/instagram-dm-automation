@@ -2,7 +2,7 @@ import { serverEnv } from "@/lib/env";
 
 type Context = { params: Promise<{ path: string[] }> };
 
-const RESOURCES = new Set(["posts", "automations"]);
+const RESOURCES = new Set(["posts", "automations", "dashboard"]);
 const SEGMENT = /^[\w-]+$/;
 
 function problem(status: number, detail: string) {
@@ -25,7 +25,9 @@ async function forward(request: Request, { params }: Context) {
 
   const body = request.method === "GET" ? undefined : await request.text();
   try {
-    const response = await fetch(new URL(`/api/${path.join("/")}`, serverEnv.API_INTERNAL_URL), {
+    const target = new URL(`/api/${path.join("/")}`, serverEnv.API_INTERNAL_URL);
+    target.search = new URL(request.url).search;
+    const response = await fetch(target, {
       method: request.method,
       headers: {
         Accept: "application/json",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/components/page-header";
 import { AutomationForm } from "@/features/automations/components/automation-form";
 import { emptyForm } from "@/features/automations/schema";
 
@@ -13,7 +14,7 @@ export default async function NewAutomationPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold tracking-tight">Nova automação</h1>
+      <PageHeader title="Nova automação" />
       <AutomationForm key={mediaId} initialValues={emptyForm(mediaId)} />
     </div>
   );

@@ -1,11 +1,6 @@
-import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 
-import { PostsScreen } from "@/features/posts/components/posts-screen";
-
-export default function HomePage() {
-  return (
-    <Suspense>
-      <PostsScreen />
-    </Suspense>
-  );
+/** Substituída pela Visão geral na tarefa seguinte. */
+export default function OverviewPage() {
+  return <PageHeader title="Visão geral" />;
 }

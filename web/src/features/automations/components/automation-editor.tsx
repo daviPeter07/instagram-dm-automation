@@ -1,6 +1,7 @@
 "use client";
 
 import { LinkButton } from "@/components/link-button";
+import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/problem";
@@ -32,14 +33,16 @@ export function AutomationEditor({ id }: { id: string }) {
   const [mediaId] = data.mediaIds;
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">{data.name}</h1>
-        {mediaId && (
-          <LinkButton href={`/automacoes/nova?post=${mediaId}`} variant="outline">
-            Criar outra para este post
-          </LinkButton>
-        )}
-      </div>
+      <PageHeader
+        title={data.name}
+        actions={
+          mediaId && (
+            <LinkButton href={`/automacoes/nova?post=${mediaId}`} variant="outline">
+              Criar outra para este post
+            </LinkButton>
+          )
+        }
+      />
       <AutomationForm id={id} initialValues={toForm(data)} />
     </div>
   );

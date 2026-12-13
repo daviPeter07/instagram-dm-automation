@@ -43,7 +43,7 @@ describe("AutomationForm", () => {
     fill();
     save();
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts"));
     expect(sent.find(({ call }) => call === "POST /api/automations")?.body).toMatchObject({
       name: "Operis",
       keywords: ["operis"],
