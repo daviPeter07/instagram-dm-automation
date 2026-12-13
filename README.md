@@ -26,8 +26,8 @@ comentário no post ──► webhook da Meta ──► fila (Postgres) ──�
 
 | | |
 |---|---|
-| ✅ Pronto | Conexão da conta, busca de posts, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
-| 🚧 Fase 2B | Webhook, casamento da palavra-chave e envio das respostas |
+| ✅ Pronto | Conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez e envio da DM, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| 🚧 Falta testar | O webhook e a DM com a conta real: dependem da configuração do app na Meta (veja [Webhook de comentários](#webhook-de-comentários)) |
 | 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
@@ -50,8 +50,8 @@ Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A ra
 | `jobs` | Fila numa tabela do Postgres (`FOR UPDATE SKIP LOCKED`), worker, retry e dead-letter |
 | `tenancy` | Tenants. Por enquanto o tenant é sempre a SyncForge |
 | `common` | Tratamento de erros e configuração global |
-| `engagement` | Números da Visão geral. Na fase 2B: comentários, regra da primeira vez e envio da DM |
-| `leads` | *(planejado)* Quem recebeu a DM e de onde veio |
+| `engagement` | Comentários recebidos, decisão de quem recebe a DM, envio e números da Visão geral |
+| `leads` | Quem pediu a DM de cada automação e de onde veio; garante a regra da primeira vez |
 | `notifications` | *(planejado)* Avisos de token expirando e taxa de falha alta |
 | `admin` | *(planejado)* Endpoints internos: saúde do token, eventos e falhas |
 
@@ -133,6 +133,8 @@ O painel também tem `npm run lint`, `npm run typecheck` e `npm run format:check
 | `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Conta do Instagram |
 | `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Token da Meta e quando foi gerado, em UTC |
 | `API_INTERNAL_URL` | `web/.env.local` | URL da API vista pelo servidor do Next |
+| `META_APP_SECRET` | `api/.env`, `.env.prod` | Chave secreta do app da Meta, que assina cada aviso do webhook |
+| `META_WEBHOOK_VERIFY_TOKEN` | `api/.env`, `.env.prod` | Senha que você inventa e repete no painel da Meta ao configurar o webhook |
 | `SITE_ADDRESS` | `.env.prod` | Domínio do painel e do webhook |
 | `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Login do painel em produção |
 
@@ -146,6 +148,18 @@ Preencha as quatro variáveis `META_*` em `api/.env` (veja `api/.env.example`) e
 
 Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API de novo. Um token mais antigo que o do banco é ignorado.
 
+### Webhook de comentários
+
+A Meta só avisa um endereço HTTPS público, então isto vale para o servidor (ou um túnel), não para o `localhost`.
+
+1. Preencha `META_APP_SECRET` (painel da Meta → Configurações do app → Básico → Chave secreta do app) e `META_WEBHOOK_VERIFY_TOKEN` (uma senha sua, por exemplo `openssl rand -hex 16`) e suba de novo.
+2. No painel da Meta, em Instagram → Configuração da API com login unificado → Configurar webhooks: URL de callback `https://seu-dominio/webhooks/meta`, "Verificar token" igual a `META_WEBHOOK_VERIFY_TOKEN`, e assine o campo `comments`.
+3. Reinicie o worker (`docker compose restart worker`). Ao subir, ele inscreve a conta nos avisos de comentário; o mesmo acontece sempre que um token novo é cadastrado.
+
+A conta do Instagram precisa ser pública. O token precisa das permissões `instagram_basic`, `instagram_manage_comments` e `instagram_manage_messages`.
+
+O que acontece com cada comentário fica em `comment_events`, `leads`, `private_replies` e `message_logs`: até a tela de leads existir, só se vê no banco.
+
 ## Painel
 
 O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
@@ -154,7 +168,7 @@ O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagra
 - **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais) e revisão.
 - **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
 
-A busca de posts roda no worker, então ele precisa estar no ar. O envio das respostas chega na fase 2B.
+A busca de posts e o envio das DMs rodam no worker, então ele precisa estar no ar.
 
 ## Produção
 
@@ -197,8 +211,8 @@ post comment ──► Meta webhook ──► queue (Postgres) ──► worker 
 
 | | |
 |---|---|
-| ✅ Done | Account connection, post fetching, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
-| 🚧 Phase 2B | Webhook, keyword matching and sending the replies |
+| ✅ Done | Account connection, post fetching, comment webhook, keyword matching, first-time rule and sending the DM, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| 🚧 Not yet tested | The webhook and the DM with the real account: they depend on the Meta app setup (see [Comment webhook](#comment-webhook)) |
 | 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
 ### Layout
@@ -221,8 +235,8 @@ Modular monolith: each package under `com.syncforge.automation` is a module. Oth
 | `jobs` | Queue in a Postgres table (`FOR UPDATE SKIP LOCKED`), worker, retries and dead-letter |
 | `tenancy` | Tenants. For now the tenant is always SyncForge |
 | `common` | Error handling and global configuration |
-| `engagement` | Overview numbers. In phase 2B: comments, first-time rule and sending the DM |
-| `leads` | *(planned)* Who got the DM and where they came from |
+| `engagement` | Received comments, who gets the DM, sending it, and the overview numbers |
+| `leads` | Who asked for each automation's DM and where they came from; enforces the first-time rule |
 | `notifications` | *(planned)* Alerts for expiring tokens and high failure rates |
 | `admin` | *(planned)* Internal endpoints: token health, events and failures |
 
@@ -288,6 +302,8 @@ The panel also has `npm run lint`, `npm run typecheck` and `npm run format:check
 | `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Instagram account |
 | `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Meta token and when it was issued, in UTC |
 | `API_INTERNAL_URL` | `web/.env.local` | API URL as seen by the Next server |
+| `META_APP_SECRET` | `api/.env`, `.env.prod` | Meta app secret, which signs every webhook notification |
+| `META_WEBHOOK_VERIFY_TOKEN` | `api/.env`, `.env.prod` | A password you choose and repeat in Meta's dashboard when setting up the webhook |
 | `SITE_ADDRESS` | `.env.prod` | Domain for the panel and the webhook |
 | `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Panel login in production |
 
@@ -301,6 +317,18 @@ Fill in the four `META_*` variables in `api/.env` (see `api/.env.example`) and r
 
 To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreate the API again. A token older than the stored one is ignored.
 
+#### Comment webhook
+
+Meta only notifies a public HTTPS address, so this applies to the server (or a tunnel), not to `localhost`.
+
+1. Fill in `META_APP_SECRET` (Meta dashboard → App settings → Basic → App secret) and `META_WEBHOOK_VERIFY_TOKEN` (a password of your own, e.g. `openssl rand -hex 16`) and bring the stack up again.
+2. In Meta's dashboard, under Instagram → API setup with Unified login → Configure webhooks: callback URL `https://your-domain/webhooks/meta`, "Verify token" equal to `META_WEBHOOK_VERIFY_TOKEN`, and subscribe to the `comments` field.
+3. Restart the worker (`docker compose restart worker`). On start it subscribes the account to comment notifications; the same happens whenever a new token is stored.
+
+The Instagram account must be public. The token needs the `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages` permissions.
+
+What happened to each comment is stored in `comment_events`, `leads`, `private_replies` and `message_logs`: until the leads screen exists, it is only visible in the database.
+
 ### Panel
 
 The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
@@ -309,7 +337,7 @@ The sidebar leads to the three screens and shows, at the bottom, whether the Ins
 - **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp) and review.
 - **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
 
-Posts are fetched by the worker, so it must be running. Sending the replies arrives in phase 2B.
+Posts are fetched and DMs are sent by the worker, so it must be running.
 
 ### Production
 
