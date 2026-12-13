@@ -26,8 +26,8 @@ comentário no post ──► webhook da Meta ──► fila (Postgres) ──�
 
 | | |
 |---|---|
-| ✅ Pronto | Conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez e envio da DM, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
-| 🚧 Falta testar | O webhook e a DM com a conta real: dependem da configuração do app na Meta (veja [Webhook de comentários](#webhook-de-comentários)) |
+| ✅ Pronto | Botão "Conectar Instagram" com token que não vence, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez e envio da DM, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| 🚧 Falta testar | O botão "Conectar Instagram" com a conta real (veja [Conta do Instagram](#conta-do-instagram)) |
 | 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
@@ -130,10 +130,14 @@ O painel também tem `npm run lint`, `npm run typecheck` e `npm run format:check
 |---|---|---|
 | `DB_USER`, `DB_PASSWORD` | `api/.env`, `.env.prod` | Usuário e senha do Postgres |
 | `TOKEN_ENCRYPTION_KEY` | `api/.env`, `.env.prod` | Chave que criptografa o token da Meta no banco (`openssl rand -base64 32`) |
-| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Conta do Instagram |
-| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Token da Meta e quando foi gerado, em UTC |
+| `META_APP_ID` | `api/.env`, `.env.prod` | ID do app da Meta, para o botão "Conectar Instagram" |
+| `META_LOGIN_CONFIG_ID` | `api/.env`, `.env.prod` | ID da configuração de login unificado (token de usuário do sistema) |
+| `META_OAUTH_REDIRECT_URI` | `api/.env` | Endereço público HTTPS da API terminando em `/oauth/meta/callback`. Em produção é montado a partir do `SITE_ADDRESS` |
+| `PANEL_URL` | `api/.env` | Para onde o navegador volta depois do login. Em produção, `https://SITE_ADDRESS` |
+| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Conta do Instagram por token manual, só para desenvolvimento |
+| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Token manual e quando foi gerado, em UTC |
 | `API_INTERNAL_URL` | `web/.env.local` | URL da API vista pelo servidor do Next |
-| `META_APP_SECRET` | `api/.env`, `.env.prod` | Chave secreta do app da Meta, que assina cada aviso do webhook |
+| `META_APP_SECRET` | `api/.env`, `.env.prod` | Chave secreta do app da Meta: assina cada aviso do webhook e entra na troca do código do login |
 | `META_WEBHOOK_VERIFY_TOKEN` | `api/.env`, `.env.prod` | Senha que você inventa e repete no painel da Meta ao configurar o webhook |
 | `SITE_ADDRESS` | `.env.prod` | Domínio do painel e do webhook |
 | `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Login do painel em produção |
@@ -142,11 +146,20 @@ A `TOKEN_ENCRYPTION_KEY` de `api/.env.example` é pública e serve só para dese
 
 ## Conta do Instagram
 
-O app da Meta usa a **API do Instagram com login unificado** (`graph.facebook.com`), a única disponível para apps novos. O token é gerado no painel de desenvolvedor da Meta, em Instagram → Configuração da API com login unificado.
+O app da Meta usa a **API do Instagram com login unificado** (`graph.facebook.com`), a única disponível para apps novos.
 
-Preencha as quatro variáveis `META_*` em `api/.env` (veja `api/.env.example`) e recrie a API com `docker compose up -d api`. Um `docker compose restart` não lê as variáveis novas. O token é gravado criptografado no banco.
+A conta entra pelo botão **Conectar Instagram**, na tela Conta do painel: você faz o login na tela oficial da Meta, libera a conta da SyncForge e volta para o painel com a conta conectada. O token que volta é o de usuário do sistema, que não vence. Ele é gravado criptografado; em seguida o sistema busca os posts e inscreve a conta nos avisos de comentário.
 
-Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API de novo. Um token mais antigo que o do banco é ignorado.
+Para o botão funcionar:
+
+1. No painel da Meta, em Instagram → Configuração da API com login unificado → seção 1, crie a configuração (token de usuário do sistema, expiração "Nunca") e cadastre como URL de redirecionamento o endereço público da API terminando em `/oauth/meta/callback`.
+2. Preencha `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` e `META_OAUTH_REDIRECT_URI` (o mesmo endereço do passo 1) em `api/.env` e recrie a API com `docker compose up -d api`. Um `docker compose restart` não lê as variáveis novas.
+
+O endereço de retorno precisa ser HTTPS e público, como o do webhook. No desenvolvimento, use o mesmo túnel do webhook e atualize os dois endereços quando ele mudar. O link de login vale por 10 minutos e uma vez só.
+
+Se a Meta derrubar o token (app removido da conta, conta movida de portfólio), a busca de posts percebe, o painel mostra a conta como desconectada e basta clicar em **Conectar de novo**.
+
+**Token manual, só para desenvolvimento:** as quatro variáveis `META_IG_USER_ID`, `META_IG_USERNAME`, `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` ainda conectam a conta com um token gerado no painel da Meta. Um token mais antigo que o do banco é ignorado, então reiniciar não desfaz uma conexão feita pelo botão.
 
 ### Webhook de comentários
 
@@ -154,7 +167,7 @@ A Meta só avisa um endereço HTTPS público, então isto vale para o servidor (
 
 1. Preencha `META_APP_SECRET` (painel da Meta → Configurações do app → Básico → Chave secreta do app) e `META_WEBHOOK_VERIFY_TOKEN` (uma senha sua, por exemplo `openssl rand -hex 16`) e suba de novo.
 2. No painel da Meta, em Instagram → Configuração da API com login unificado → Configurar webhooks: URL de callback `https://seu-dominio/webhooks/meta`, "Verificar token" igual a `META_WEBHOOK_VERIFY_TOKEN`, e assine o campo `comments`.
-3. Reinicie o worker (`docker compose restart worker`). Ao subir, ele inscreve a conta nos avisos de comentário; o mesmo acontece sempre que um token novo é cadastrado.
+3. Reinicie o worker (`docker compose restart worker`). Ao subir, ele inscreve a conta nos avisos de comentário; o mesmo acontece sempre que a conta é conectada.
 
 A conta do Instagram precisa ser pública. O token precisa das permissões `instagram_basic`, `instagram_manage_comments` e `instagram_manage_messages`.
 
@@ -162,7 +175,7 @@ O que acontece com cada comentário fica em `comment_events`, `leads`, `private_
 
 ## Painel
 
-O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
+O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada. Clicar nela abre a tela **Conta** (`/conta`), com o botão Conectar Instagram.
 
 - **Visão geral** (`/`): DMs enviadas, pessoas alcançadas, automações ativas e falhas em 7, 30 ou 90 dias, comparadas com o período anterior; DMs por dia e um gráfico por automação. Fica zerada até as DMs começarem a sair.
 - **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais) e revisão.
@@ -211,8 +224,8 @@ post comment ──► Meta webhook ──► queue (Postgres) ──► worker 
 
 | | |
 |---|---|
-| ✅ Done | Account connection, post fetching, comment webhook, keyword matching, first-time rule and sending the DM, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
-| 🚧 Not yet tested | The webhook and the DM with the real account: they depend on the Meta app setup (see [Comment webhook](#comment-webhook)) |
+| ✅ Done | "Conectar Instagram" button with a non-expiring token, post fetching, comment webhook, keyword matching, first-time rule and sending the DM, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| 🚧 Not yet tested | The "Conectar Instagram" button with the real account (see [Instagram account](#instagram-account)) |
 | 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
 ### Layout
@@ -299,10 +312,14 @@ The panel also has `npm run lint`, `npm run typecheck` and `npm run format:check
 |---|---|---|
 | `DB_USER`, `DB_PASSWORD` | `api/.env`, `.env.prod` | Postgres user and password |
 | `TOKEN_ENCRYPTION_KEY` | `api/.env`, `.env.prod` | Key that encrypts the Meta token in the database (`openssl rand -base64 32`) |
-| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Instagram account |
-| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Meta token and when it was issued, in UTC |
+| `META_APP_ID` | `api/.env`, `.env.prod` | Meta app ID, for the "Conectar Instagram" button |
+| `META_LOGIN_CONFIG_ID` | `api/.env`, `.env.prod` | ID of the Unified Login configuration (system user token) |
+| `META_OAUTH_REDIRECT_URI` | `api/.env` | Public HTTPS address of the API ending in `/oauth/meta/callback`. In production it is built from `SITE_ADDRESS` |
+| `PANEL_URL` | `api/.env` | Where the browser returns after login. In production, `https://SITE_ADDRESS` |
+| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Instagram account through a manual token, development only |
+| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Manual token and when it was issued, in UTC |
 | `API_INTERNAL_URL` | `web/.env.local` | API URL as seen by the Next server |
-| `META_APP_SECRET` | `api/.env`, `.env.prod` | Meta app secret, which signs every webhook notification |
+| `META_APP_SECRET` | `api/.env`, `.env.prod` | Meta app secret: signs every webhook notification and is used to exchange the login code |
 | `META_WEBHOOK_VERIFY_TOKEN` | `api/.env`, `.env.prod` | A password you choose and repeat in Meta's dashboard when setting up the webhook |
 | `SITE_ADDRESS` | `.env.prod` | Domain for the panel and the webhook |
 | `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Panel login in production |
@@ -311,11 +328,20 @@ The `TOKEN_ENCRYPTION_KEY` in `api/.env.example` is public and only meant for de
 
 ### Instagram account
 
-The Meta app uses the **Instagram API with Unified Login** (`graph.facebook.com`), the only one new apps can use. The token is generated in Meta's developer dashboard, under Instagram → API setup with Unified login.
+The Meta app uses the **Instagram API with Unified Login** (`graph.facebook.com`), the only one new apps can use.
 
-Fill in the four `META_*` variables in `api/.env` (see `api/.env.example`) and recreate the API with `docker compose up -d api`. `docker compose restart` does not pick up new variables. The token is stored encrypted.
+The account is connected with the **Conectar Instagram** button on the panel's Conta screen: you log in on Meta's own page, allow the SyncForge account and come back to the panel with the account connected. The token that comes back is a system user token, which does not expire. It is stored encrypted; then the system fetches the posts and subscribes the account to comment notifications.
 
-To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreate the API again. A token older than the stored one is ignored.
+For the button to work:
+
+1. In Meta's dashboard, under Instagram → API setup with Unified login → section 1, create the configuration (system user token, expiration "Never") and add the API's public address ending in `/oauth/meta/callback` as the redirect URL.
+2. Fill in `META_APP_ID`, `META_APP_SECRET`, `META_LOGIN_CONFIG_ID` and `META_OAUTH_REDIRECT_URI` (the same address as in step 1) in `api/.env` and recreate the API with `docker compose up -d api`. `docker compose restart` does not pick up new variables.
+
+The return address must be public HTTPS, like the webhook's. In development, use the same tunnel as the webhook and update both addresses when it changes. A login link is valid for 10 minutes and works once.
+
+If Meta revokes the token (app removed from the account, account moved to another portfolio), the post fetch notices it, the panel shows the account as disconnected, and **Conectar de novo** brings it back.
+
+**Manual token, development only:** the four variables `META_IG_USER_ID`, `META_IG_USERNAME`, `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` still connect the account with a token generated in Meta's dashboard. A token older than the stored one is ignored, so a restart does not undo a connection made with the button.
 
 #### Comment webhook
 
@@ -323,7 +349,7 @@ Meta only notifies a public HTTPS address, so this applies to the server (or a t
 
 1. Fill in `META_APP_SECRET` (Meta dashboard → App settings → Basic → App secret) and `META_WEBHOOK_VERIFY_TOKEN` (a password of your own, e.g. `openssl rand -hex 16`) and bring the stack up again.
 2. In Meta's dashboard, under Instagram → API setup with Unified login → Configure webhooks: callback URL `https://your-domain/webhooks/meta`, "Verify token" equal to `META_WEBHOOK_VERIFY_TOKEN`, and subscribe to the `comments` field.
-3. Restart the worker (`docker compose restart worker`). On start it subscribes the account to comment notifications; the same happens whenever a new token is stored.
+3. Restart the worker (`docker compose restart worker`). On start it subscribes the account to comment notifications; the same happens whenever the account is connected.
 
 The Instagram account must be public. The token needs the `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages` permissions.
 
@@ -331,7 +357,7 @@ What happened to each comment is stored in `comment_events`, `leads`, `private_r
 
 ### Panel
 
-The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
+The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected. Clicking it opens the **Conta** screen (`/conta`), with the Conectar Instagram button.
 
 - **Visão geral** (`/`): DMs sent, people reached, active automations and failures over 7, 30 or 90 days, compared with the previous period; DMs per day and a chart per automation. It stays at zero until DMs start going out.
 - **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp) and review.

@@ -40,6 +40,10 @@ services:
       META_TOKEN_ISSUED_AT: ${META_TOKEN_ISSUED_AT:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+      META_OAUTH_REDIRECT_URI: ${META_OAUTH_REDIRECT_URI:-}
+      PANEL_URL: ${PANEL_URL:-http://localhost:3000}
     depends_on:
       db:
         condition: service_healthy

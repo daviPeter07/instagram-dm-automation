@@ -61,6 +61,15 @@ case "$got $body" in
   *) fail "webhook chega à API sem senha e exige assinatura" "$got $body" ;;
 esac
 
+# Volta do login sem state: a API manda o navegador para a tela Conta. Um 401 viria do Caddy.
+location=$(curl -s --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' "$url/oauth/meta/callback")
+case "$location" in
+  '302 '*'/conta?instagram=erro&motivo='*) ok "volta do login chega à API sem senha e exige o state" ;;
+  *) fail "volta do login chega à API sem senha e exige o state" "$location" ;;
+esac
+expect 401 "volta do login só aceita GET" -X POST "$url/oauth/meta/callback"
+expect 401 "início do login pede senha" "$url/conta/conectar"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures verificação(ões) falharam" >&2
   exit 1

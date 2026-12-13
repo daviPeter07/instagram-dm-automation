@@ -7,6 +7,15 @@
 		reverse_proxy api:8080
 	}
 
+	# Volta do login do Instagram. A Meta não envia senha; a API confere o state de uso único.
+	@oauth {
+		method GET
+		path /oauth/meta/callback
+	}
+	handle @oauth {
+		reverse_proxy api:8080
+	}
+
 	# Só GET/HEAD: o Next encaminha Server Actions entre rotas, então um POST
 	# liberado aqui permitiria usar o painel sem senha.
 	@public {
