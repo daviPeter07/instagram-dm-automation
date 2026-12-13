@@ -17,16 +17,16 @@ Automação de Instagram comentário → DM pela API oficial da Meta. Quando alg
 comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker ──► DM única com a sua mensagem
 ```
 
-1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, mensagem da DM (texto livre, com link e WhatsApp opcionais) e revisão.
+1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, mensagem da DM (texto livre, com link e WhatsApp opcionais, e uma resposta no comentário, também opcional) e revisão.
 2. A Meta avisa a API pelo webhook a cada comentário novo.
 3. A API coloca o trabalho numa fila guardada no próprio Postgres; o worker processa com retry.
-4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM daquela automação, o worker manda a DM. Por enquanto o sistema não responde no comentário.
+4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM daquela automação, o worker manda a DM. Se a automação tiver resposta no comentário, ela sai embaixo do comentário depois que a DM for entregue; com mais de um texto, cada pessoa recebe um deles, sorteado.
 
 ## Status
 
 | | |
 |---|---|
-| ✅ Pronto | Conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez e envio da DM, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| ✅ Pronto | Conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez, envio da DM e resposta no comentário depois dela, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
 | 🚧 Falta testar | O webhook e a DM com a conta real: dependem da configuração do app na Meta (veja [Webhook de comentários](#webhook-de-comentários)) |
 | 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
@@ -158,14 +158,14 @@ A Meta só avisa um endereço HTTPS público, então isto vale para o servidor (
 
 A conta do Instagram precisa ser pública. O token precisa das permissões `instagram_basic`, `instagram_manage_comments` e `instagram_manage_messages`.
 
-O que acontece com cada comentário fica em `comment_events`, `leads`, `private_replies` e `message_logs`: até a tela de leads existir, só se vê no banco.
+O que acontece com cada comentário fica em `comment_events`, `leads`, `private_replies`, `public_replies` e `message_logs`: até a tela de leads existir, só se vê no banco.
 
 ## Painel
 
 O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
 
 - **Visão geral** (`/`): DMs enviadas, pessoas alcançadas, automações ativas e falhas em 7, 30 ou 90 dias, comparadas com o período anterior; DMs por dia e um gráfico por automação. Fica zerada até as DMs começarem a sair.
-- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais) e revisão.
+- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais, e até 3 respostas no comentário) e revisão.
 - **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
 
 A busca de posts e o envio das DMs rodam no worker, então ele precisa estar no ar.
@@ -202,16 +202,16 @@ Instagram comment-to-DM automation built on Meta's official API. When someone co
 post comment ──► Meta webhook ──► queue (Postgres) ──► worker ──► one-time DM with your message
 ```
 
-1. You set up an automation in the panel, in 4 steps: post, keyword, DM message (free text, with an optional link and WhatsApp) and review.
+1. You set up an automation in the panel, in 4 steps: post, keyword, DM message (free text, with an optional link and WhatsApp, plus an optional reply on the comment) and review.
 2. Meta notifies the API through the webhook on every new comment.
 3. The API puts the work on a queue stored in Postgres itself; the worker processes it with retries.
-4. If the comment has the keyword and the person has not had that automation's DM yet, the worker sends the DM. For now the system does not reply on the comment.
+4. If the comment has the keyword and the person has not had that automation's DM yet, the worker sends the DM. If the automation has a comment reply, it goes under the comment once the DM is delivered; with more than one text, each person gets one of them at random.
 
 ### Status
 
 | | |
 |---|---|
-| ✅ Done | Account connection, post fetching, comment webhook, keyword matching, first-time rule and sending the DM, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| ✅ Done | Account connection, post fetching, comment webhook, keyword matching, first-time rule, sending the DM and replying on the comment after it, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
 | 🚧 Not yet tested | The webhook and the DM with the real account: they depend on the Meta app setup (see [Comment webhook](#comment-webhook)) |
 | 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
@@ -327,14 +327,14 @@ Meta only notifies a public HTTPS address, so this applies to the server (or a t
 
 The Instagram account must be public. The token needs the `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages` permissions.
 
-What happened to each comment is stored in `comment_events`, `leads`, `private_replies` and `message_logs`: until the leads screen exists, it is only visible in the database.
+What happened to each comment is stored in `comment_events`, `leads`, `private_replies`, `public_replies` and `message_logs`: until the leads screen exists, it is only visible in the database.
 
 ### Panel
 
 The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
 
 - **Visão geral** (`/`): DMs sent, people reached, active automations and failures over 7, 30 or 90 days, compared with the previous period; DMs per day and a chart per automation. It stays at zero until DMs start going out.
-- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp) and review.
+- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp, and up to 3 comment replies) and review.
 - **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
 
 Posts are fetched and DMs are sent by the worker, so it must be running.
