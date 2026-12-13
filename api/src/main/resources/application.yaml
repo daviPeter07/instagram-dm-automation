@@ -44,3 +44,13 @@ app:
       app-secret: ${META_APP_SECRET:}
       # Senha que você inventa e repete no painel da Meta ao configurar o webhook.
       verify-token: ${META_WEBHOOK_VERIFY_TOKEN:}
+    login:
+      # Botão "Conectar Instagram". Sem as quatro primeiras, o botão avisa o que falta.
+      app-id: ${META_APP_ID:}
+      app-secret: ${META_APP_SECRET:}
+      # ID da configuração do login unificado (token de usuário do sistema), no painel da Meta.
+      config-id: ${META_LOGIN_CONFIG_ID:}
+      # Endereço público e HTTPS da rota /oauth/meta/callback, igual ao cadastrado na configuração da Meta.
+      redirect-uri: ${META_OAUTH_REDIRECT_URI:}
+      # Para onde o navegador volta depois do login.
+      panel-url: ${PANEL_URL:http://localhost:3000}

@@ -36,9 +36,10 @@ public class ConnectInstagramAccountUseCase {
         if (keepsStoredToken(account, command)) {
             return ConnectAccountResult.UNCHANGED;
         }
-        requireValid(command.tokenIssuedAt());
+        requireValid(command);
 
-        account.connect(command.username(), cipher.encrypt(command.accessToken()), command.tokenIssuedAt());
+        account.connect(command.username(), cipher.encrypt(command.accessToken()), command.tokenIssuedAt(),
+                command.tokenExpiresAt());
         InstagramAccount saved = accounts.save(account);
         syncRequester.request(saved);
         subscriptionRequester.request(saved);
@@ -55,12 +56,14 @@ public class ConnectInstagramAccountUseCase {
                 && cipher.matches(command.accessToken(), account.getAccessTokenEncrypted());
     }
 
-    private static void requireValid(Instant issuedAt) {
+    private static void requireValid(ConnectAccountCommand command) {
         Instant now = Instant.now();
+        Instant issuedAt = command.tokenIssuedAt();
         if (issuedAt.isAfter(now)) {
             throw new IllegalStateException("META_TOKEN_ISSUED_AT está no futuro: " + issuedAt);
         }
-        if (!issuedAt.plus(InstagramAccount.TOKEN_LIFETIME).isAfter(now)) {
+        Instant expiresAt = command.tokenExpiresAt();
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
             throw new IllegalStateException(
                     "O token da Meta emitido em %s já venceu. Gere outro no painel da Meta".formatted(issuedAt));
         }

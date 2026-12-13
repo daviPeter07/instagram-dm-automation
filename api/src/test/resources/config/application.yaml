@@ -5,3 +5,9 @@ app:
     webhook:
       app-secret: segredo-do-app-de-teste
       verify-token: senha-do-webhook-de-teste
+    login:
+      app-id: "1234567890"
+      app-secret: segredo-do-app-de-teste
+      config-id: "987654321"
+      redirect-uri: https://teste.exemplo/oauth/meta/callback
+      panel-url: http://painel.teste

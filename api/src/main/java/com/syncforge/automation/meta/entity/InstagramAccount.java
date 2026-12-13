@@ -24,7 +24,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class InstagramAccount {
 
-    /** Validade de um token de longa duração da Meta. */
+    /** Validade do token gerado no painel da Meta (o do {@code .env}). O do login não vence. */
     public static final Duration TOKEN_LIFETIME = Duration.ofDays(60);
 
     @Getter
@@ -50,7 +50,8 @@ public class InstagramAccount {
     @Column(name = "token_issued_at", nullable = false)
     private Instant tokenIssuedAt;
 
-    @Column(name = "token_expires_at", nullable = false)
+    /** Nulo: o token não vence. */
+    @Column(name = "token_expires_at")
     private Instant tokenExpiresAt;
 
     @Enumerated(EnumType.STRING)
@@ -78,11 +79,12 @@ public class InstagramAccount {
         this.igUserId = igUserId;
     }
 
-    public void connect(String username, byte[] accessTokenEncrypted, Instant tokenIssuedAt) {
+    /** @param tokenExpiresAt nulo quando o token não vence */
+    public void connect(String username, byte[] accessTokenEncrypted, Instant tokenIssuedAt, Instant tokenExpiresAt) {
         this.username = username;
         this.accessTokenEncrypted = accessTokenEncrypted;
         this.tokenIssuedAt = tokenIssuedAt;
-        this.tokenExpiresAt = tokenIssuedAt.plus(TOKEN_LIFETIME);
+        this.tokenExpiresAt = tokenExpiresAt;
         this.status = AccountStatus.ACTIVE;
         this.lastError = null;
     }

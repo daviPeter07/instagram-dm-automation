@@ -83,6 +83,47 @@ public class GraphApiClient {
                 .build(properties.version(), igUserId));
     }
 
+    /**
+     * Troca o código da volta do login pelo token. O segredo e o código vão na URL porque é assim que a Meta pede;
+     * por isso nenhuma mensagem de erro daqui leva a URL nem esses valores.
+     */
+    public MetaToken exchangeCode(String appId, String appSecret, String redirectUri, String code) {
+        MetaToken token;
+        try {
+            token = http.get()
+                    .uri(uri -> uri.path("/{version}/oauth/access_token")
+                            .queryParam("client_id", "{clientId}")
+                            .queryParam("client_secret", "{secret}")
+                            .queryParam("redirect_uri", "{redirectUri}")
+                            .queryParam("code", "{code}")
+                            .build(Map.of(
+                                    "version", properties.version(),
+                                    "clientId", appId,
+                                    "secret", appSecret,
+                                    "redirectUri", redirectUri,
+                                    "code", code)))
+                    .retrieve()
+                    .body(MetaToken.class);
+        } catch (RestClientResponseException e) {
+            throw translate(e, appSecret, code);
+        } catch (RestClientException e) {
+            throw new GraphApiException("Sem resposta válida da Meta ao trocar o código: " + e.getClass().getSimpleName());
+        }
+        if (token == null || token.accessToken() == null || token.accessToken().isBlank()) {
+            throw new GraphApiException("A Meta não devolveu o token");
+        }
+        return token;
+    }
+
+    /** Contas do Instagram que a pessoa liberou no login. Com o token de usuário do sistema, {@code /me} é ele. */
+    public List<AssignedAccount> assignedInstagramAccounts(String token) {
+        AssignedAccounts accounts = get(AssignedAccounts.class, token, uri -> uri
+                .path("/{version}/me/assigned_instagram_accounts")
+                .queryParam("fields", "id,username")
+                .build(properties.version()));
+        return accounts.items();
+    }
+
     /** Resposta privada ao comentário. Nunca lança exceção: cada desfecho vira um {@link SendResult}. */
     public SendResult sendPrivateReply(String igUserId, String token, String commentId, String text) {
         String request;
@@ -185,13 +226,13 @@ public class GraphApiClient {
         return body;
     }
 
-    private static GraphApiException translate(RestClientResponseException e, String token) {
+    private static GraphApiException translate(RestClientResponseException e, String... secrets) {
         HttpStatusCode status = e.getStatusCode();
         GraphError.Detail error = readError(e);
         if (error == null) {
             return new GraphApiException("A Meta respondeu " + status.value());
         }
-        String message = redact(error.message(), token);
+        String message = redact(error.message(), secrets);
         if (error.code() != null && error.code() == INVALID_TOKEN_CODE) {
             return new GraphApiException.InvalidToken("A Meta recusou o token: " + message);
         }
@@ -208,8 +249,17 @@ public class GraphApiClient {
         }
     }
 
-    /** A Meta às vezes repete o token na mensagem de erro. */
-    private static String redact(String text, String token) {
-        return text == null ? "sem detalhes" : text.replace(token, "***");
+    /** A Meta às vezes repete o token (ou o código e o segredo) na mensagem de erro. */
+    private static String redact(String text, String... secrets) {
+        if (text == null) {
+            return "sem detalhes";
+        }
+        String redacted = text;
+        for (String secret : secrets) {
+            if (secret != null && !secret.isEmpty()) {
+                redacted = redacted.replace(secret, "***");
+            }
+        }
+        return redacted;
     }
 }
