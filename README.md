@@ -1,10 +1,38 @@
 # Automação Instagram comentário → DM · SyncForge
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Java 25](https://img.shields.io/badge/Java-25-orange)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+
 🇧🇷 **Português** · [🇺🇸 English](#english)
 
 Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema responde publicamente e envia **uma única** DM com link e WhatsApp. Por SyncForge.
 
-O design, os planos de cada fase e o guia de configuração da Meta ficam na pasta `docs/`, que não vai para o Git.
+**Sumário:** [Como funciona](#como-funciona) · [Status](#status) · [Estrutura](#estrutura) · [Como rodar](#como-rodar) · [Variáveis de ambiente](#variáveis-de-ambiente) · [Conta do Instagram](#conta-do-instagram) · [Painel](#painel) · [Produção](#produção) · [Licença](#licença)
+
+## Como funciona
+
+```
+comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker
+                                                                 │
+                                       ┌─────────────────────────┴──────────────┐
+                                       ▼                                        ▼
+                            resposta pública no comentário        DM única com link e WhatsApp
+```
+
+1. Você cadastra no painel uma automação: palavra-chave, respostas públicas, texto da DM, link e WhatsApp.
+2. A Meta avisa a API pelo webhook a cada comentário novo.
+3. A API coloca o trabalho numa fila guardada no próprio Postgres; o worker processa com retry.
+4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM, o worker responde no post e manda a DM.
+
+## Status
+
+| | |
+|---|---|
+| ✅ Pronto | Conexão da conta, busca de posts, cadastro de automações com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| 🚧 Fase 2B | Webhook, casamento da palavra-chave e envio das respostas |
+| 📋 Depois | Leads e métricas, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
 
@@ -12,10 +40,26 @@ O design, os planos de cada fase e o guia de configuração da Meta ficam na pas
 |---|---|---|
 | `api/` | API, webhook da Meta e worker da fila | Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway |
 | `web/` | Painel | Next.js 16, React 19, TanStack Query, nuqs, Tailwind 4, shadcn/Base UI |
+| `deploy/` | Configuração do Caddy (produção) | Caddy 2 |
+| `scripts/` | Testes de fumaça do proxy | Bash |
 
 ### Módulos da API
 
 Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A raiz do módulo é o que os outros podem usar; as subpastas são internas. O Spring Modulith confere isso nos testes.
+
+| Módulo | O quê |
+|---|---|
+| `automation` | Automações, palavras-chave e textos |
+| `meta` | Único módulo que conhece a Meta: cliente da Graph API, conta conectada, token e busca de posts |
+| `jobs` | Fila numa tabela do Postgres (`FOR UPDATE SKIP LOCKED`), worker, retry e dead-letter |
+| `tenancy` | Tenants. Por enquanto o tenant é sempre a SyncForge |
+| `common` | Tratamento de erros e configuração global |
+| `engagement` | *(fase 2B)* Comentários: regra da primeira vez, resposta pública e DM |
+| `leads` | *(planejado)* Quem recebeu a DM, origem e métricas |
+| `notifications` | *(planejado)* Avisos de token expirando e taxa de falha alta |
+| `admin` | *(planejado)* Endpoints internos: saúde do token, eventos e falhas |
+
+Dentro de cada módulo, as camadas ficam em subpastas, só as necessárias:
 
 | Subpasta | O quê |
 |---|---|
@@ -31,9 +75,11 @@ Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A ra
 | `exception` | Erros de negócio do módulo |
 | `config` | Propriedades e inicialização |
 
-Cada módulo só tem as subpastas de que precisa.
+O design, os planos de cada fase e o guia de configuração da Meta ficam na pasta `docs/`, que não vai para o Git.
 
 ## Como rodar
+
+**Pré-requisitos:** Docker com Compose. Para desenvolver sem Docker: Java 25 e Node 22.
 
 Tudo junto (banco + API + worker + painel):
 
@@ -73,7 +119,28 @@ npm install
 npm run dev
 ```
 
-Testes: `cd api && ./mvnw verify` (usa Testcontainers, precisa de Docker) · `cd web && npm test`
+### Testes
+
+```bash
+cd api && ./mvnw verify   # usa Testcontainers, precisa de Docker
+cd web && npm test
+```
+
+O painel também tem `npm run lint`, `npm run typecheck` e `npm run format:check`.
+
+## Variáveis de ambiente
+
+| Variável | Onde | O quê |
+|---|---|---|
+| `DB_USER`, `DB_PASSWORD` | `api/.env`, `.env.prod` | Usuário e senha do Postgres |
+| `TOKEN_ENCRYPTION_KEY` | `api/.env`, `.env.prod` | Chave que criptografa o token da Meta no banco (`openssl rand -base64 32`) |
+| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Conta do Instagram |
+| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Token da Meta e quando foi gerado, em UTC |
+| `API_INTERNAL_URL` | `web/.env.local` | URL da API vista pelo servidor do Next |
+| `SITE_ADDRESS` | `.env.prod` | Domínio do painel e do webhook |
+| `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Login do painel em produção |
+
+A `TOKEN_ENCRYPTION_KEY` de `api/.env.example` é pública e serve só para desenvolvimento.
 
 ## Conta do Instagram
 
@@ -90,7 +157,7 @@ A busca de posts roda no worker, então ele precisa estar no ar. O envio das res
 
 ## Produção
 
-Só o Caddy fica exposto. Ele cuida do HTTPS e pede senha em tudo, menos no webhook e nas páginas públicas.
+Só o Caddy fica exposto. Ele cuida do HTTPS e pede senha em tudo, menos no webhook (`/webhooks/meta`) e nas páginas públicas (`/privacidade`, `/termos`, `/exclusao-de-dados`).
 
 ```bash
 cp .env.prod.example .env.prod   # preencha os valores
@@ -102,26 +169,132 @@ Depois de mudar o `.env.prod`, rode o mesmo `up` de novo. Se mudar só o `deploy
 
 Guarde uma cópia de `TOKEN_ENCRYPTION_KEY`: sem ela o token gravado não pode ser lido.
 
+## Licença
+
+[MIT](LICENSE).
+
 ---
 
 ## English
 
-Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it replies publicly and sends a one-time DM with a link and WhatsApp. By SyncForge.
+Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it replies publicly and sends **a single** DM with a link and WhatsApp. By SyncForge.
 
-- `api/`: API, Meta webhook and queue worker (Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway)
-- `web/`: admin panel (Next.js 16, React 19, TanStack Query, nuqs, Tailwind 4)
+**Contents:** [How it works](#how-it-works) · [Status](#status-1) · [Layout](#layout) · [Running](#running) · [Environment variables](#environment-variables) · [Instagram account](#instagram-account) · [Panel](#panel) · [Production](#production) · [License](#license)
 
-### API modules
+### How it works
 
-Modular monolith: each package under `com.syncforge.automation` is a module. Other modules may only use what sits at its root; subpackages (`controller`, `usecase`, `service`, `repository`, `entity`, `dto`, `mapper`, `client`, `worker`, `exception`, `config`) are internal and created only when needed. Spring Modulith enforces this in the tests.
+```
+post comment ──► Meta webhook ──► queue (Postgres) ──► worker
+                                                         │
+                               ┌─────────────────────────┴──────────────┐
+                               ▼                                        ▼
+                    public reply to the comment         one-time DM with link and WhatsApp
+```
+
+1. You set up an automation in the panel: keyword, public replies, DM text, link and WhatsApp.
+2. Meta notifies the API through the webhook on every new comment.
+3. The API puts the work on a queue stored in Postgres itself; the worker processes it with retries.
+4. If the comment has the keyword and the person has not had the DM yet, the worker replies on the post and sends the DM.
+
+### Status
+
+| | |
+|---|---|
+| ✅ Done | Account connection, post fetching, automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| 🚧 Phase 2B | Webhook, keyword matching and sending the replies |
+| 📋 Later | Leads and metrics, alerts for expiring tokens and failures, internal endpoints |
+
+### Layout
+
+| Folder | What | Stack |
+|---|---|---|
+| `api/` | API, Meta webhook and queue worker | Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway |
+| `web/` | Admin panel | Next.js 16, React 19, TanStack Query, nuqs, Tailwind 4, shadcn/Base UI |
+| `deploy/` | Caddy configuration (production) | Caddy 2 |
+| `scripts/` | Proxy smoke tests | Bash |
+
+#### API modules
+
+Modular monolith: each package under `com.syncforge.automation` is a module. Other modules may only use what sits at its root; subpackages are internal. Spring Modulith enforces this in the tests.
+
+| Module | What |
+|---|---|
+| `automation` | Automations, keywords and texts |
+| `meta` | The only module that knows Meta: Graph API client, connected account, token and post fetching |
+| `jobs` | Queue in a Postgres table (`FOR UPDATE SKIP LOCKED`), worker, retries and dead-letter |
+| `tenancy` | Tenants. For now the tenant is always SyncForge |
+| `common` | Error handling and global configuration |
+| `engagement` | *(phase 2B)* Comments: first-time rule, public reply and DM |
+| `leads` | *(planned)* Who got the DM, where they came from, and metrics |
+| `notifications` | *(planned)* Alerts for expiring tokens and high failure rates |
+| `admin` | *(planned)* Internal endpoints: token health, events and failures |
+
+Inside a module, layers live in subpackages (`controller`, `usecase`, `service`, `repository`, `entity`, `dto`, `mapper`, `client`, `worker`, `exception`, `config`), created only when needed.
+
+The design, phase plans and Meta setup guide live in `docs/`, which is not tracked by Git.
 
 ### Running
 
+**Requirements:** Docker with Compose. To develop without Docker: Java 25 and Node 22.
+
 ```bash
 docker compose up --build          # database, API, worker and panel
-cd api && ./mvnw verify            # API tests (needs Docker)
-cd web && npm test                 # panel tests
 ```
+
+- Panel: http://localhost:3000
+- API: http://localhost:8080/actuator/health
+
+API and database only: `cd api && docker compose up --build`
+Panel only (with the API already running): `cd web && docker compose up --build`
+
+#### Without Docker
+
+Each block starts from the project root, in its own terminal.
+
+```bash
+# API (needs Postgres; the api compose file starts one)
+cd api
+cp .env.example .env
+docker compose up -d db
+(set -a; source .env; ./mvnw spring-boot:run)
+```
+
+```bash
+# Queue worker
+cd api
+(set -a; source .env; SPRING_PROFILES_ACTIVE=worker PORT=8081 ./mvnw spring-boot:run)
+```
+
+```bash
+# Panel
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+#### Tests
+
+```bash
+cd api && ./mvnw verify   # uses Testcontainers, needs Docker
+cd web && npm test
+```
+
+The panel also has `npm run lint`, `npm run typecheck` and `npm run format:check`.
+
+### Environment variables
+
+| Variable | Where | What |
+|---|---|---|
+| `DB_USER`, `DB_PASSWORD` | `api/.env`, `.env.prod` | Postgres user and password |
+| `TOKEN_ENCRYPTION_KEY` | `api/.env`, `.env.prod` | Key that encrypts the Meta token in the database (`openssl rand -base64 32`) |
+| `META_IG_USER_ID`, `META_IG_USERNAME` | `api/.env`, `.env.prod` | Instagram account |
+| `META_ACCESS_TOKEN`, `META_TOKEN_ISSUED_AT` | `api/.env`, `.env.prod` | Meta token and when it was issued, in UTC |
+| `API_INTERNAL_URL` | `web/.env.local` | API URL as seen by the Next server |
+| `SITE_ADDRESS` | `.env.prod` | Domain for the panel and the webhook |
+| `BASIC_AUTH_USER`, `BASIC_AUTH_HASH` | `.env.prod` | Panel login in production |
+
+The `TOKEN_ENCRYPTION_KEY` in `api/.env.example` is public and only meant for development.
 
 ### Instagram account
 
@@ -138,7 +311,7 @@ Posts are fetched by the worker, so it must be running. Sending the replies arri
 
 ### Production
 
-Only Caddy is exposed. It handles HTTPS and asks for a password on everything except the webhook and the public pages.
+Only Caddy is exposed. It handles HTTPS and asks for a password on everything except the webhook (`/webhooks/meta`) and the public pages (`/privacidade`, `/termos`, `/exclusao-de-dados`).
 
 ```bash
 cp .env.prod.example .env.prod   # fill in the values
@@ -149,3 +322,7 @@ scripts/smoke-proxy.sh https://your-domain user password
 After changing `.env.prod`, run the same `up` again. If you only change `deploy/Caddyfile`, restart the `caddy` service.
 
 Keep a copy of `TOKEN_ENCRYPTION_KEY`: the stored token cannot be read without it.
+
+### License
+
+[MIT](LICENSE).
