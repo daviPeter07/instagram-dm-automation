@@ -27,8 +27,7 @@ comentário no post ──► webhook da Meta ──► fila (Postgres) ──�
 
 | | |
 |---|---|
-| ✅ Pronto | Webhook e DM testados com a conta real (13/12/2026), conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez, envio da DM e resposta no comentário depois dela, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
-| 🚧 Falta testar | A resposta no comentário com a conta real |
+| ✅ Pronto | Webhook, DM e resposta no comentário testados com a conta real (13/12/2026), conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez, envio da DM e resposta no comentário depois dela, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
 | 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
@@ -213,8 +212,7 @@ post comment ──► Meta webhook ──► queue (Postgres) ──► worker 
 
 | | |
 |---|---|
-| ✅ Done | Webhook and DM tested with the real account (2026-12-13), account connection, post fetching, comment webhook, keyword matching, first-time rule, sending the DM and replying on the comment after it, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
-| 🚧 Not yet tested | The reply on the comment with the real account |
+| ✅ Done | Webhook, DM and comment reply tested with the real account (2026-12-13), account connection, post fetching, comment webhook, keyword matching, first-time rule, sending the DM and replying on the comment after it, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
 | 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
 ### Layout
