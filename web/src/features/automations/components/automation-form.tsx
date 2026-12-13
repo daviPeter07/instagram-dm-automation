@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -49,18 +49,23 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
   const [step, setStep] = useState(0);
   // Ao editar, tudo já foi preenchido: qualquer etapa pode ser aberta.
   const [reached, setReached] = useState(id ? LAST_STEP : 0);
-  const [focusAfterMove, setFocusAfterMove] = useState<keyof FormValues>();
+  // Cada ida a uma etapa conta, até para a mesma etapa: o foco vai de novo para onde deve.
+  const [move, setMove] = useState<{ count: number; field?: keyof FormValues }>({ count: 0 });
+  const stepTitle = useRef<HTMLHeadingElement>(null);
 
-  function goTo(target: number, focus?: keyof FormValues) {
+  function goTo(target: number, field?: keyof FormValues) {
     setStep(target);
     setReached((current) => Math.max(current, target));
-    setFocusAfterMove(focus);
+    setMove((current) => ({ count: current.count + 1, field }));
   }
 
-  // O campo só existe depois que a etapa dele aparece na tela.
+  // O campo só existe depois que a etapa dele aparece na tela. Sem campo, o foco vai para o título,
+  // para quem usa teclado ou leitor de tela saber em que etapa está.
   useEffect(() => {
-    if (focusAfterMove) setFocus(focusAfterMove);
-  }, [focusAfterMove, step, setFocus]);
+    if (move.count === 0) return;
+    if (move.field) setFocus(move.field);
+    else stepTitle.current?.focus();
+  }, [move, setFocus]);
 
   async function next() {
     if (await trigger([...STEPS[step].fields], { shouldFocus: true })) goTo(step + 1);
@@ -115,7 +120,13 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <header>
-            <h2 className="text-lg font-bold tracking-tight">{STEPS[step].title}</h2>
+            <h2
+              ref={stepTitle}
+              tabIndex={-1}
+              className="text-lg font-bold tracking-tight outline-none"
+            >
+              {STEPS[step].title}
+            </h2>
             <p className="text-sm text-muted-foreground">{STEPS[step].description}</p>
           </header>
 
@@ -355,7 +366,13 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
               </Button>
             ) : (
               <>
-                <Button type="submit" size="lg" disabled={save.isPending}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={save.isPending}
+                  // O segundo clique de um clique duplo em "Continuar" cai aqui: não salva sem revisão.
+                  onClick={(event) => event.detail > 1 && event.preventDefault()}
+                >
                   {save.isPending ? "Salvando" : "Salvar automação"}
                 </Button>
                 <LinkButton href="/posts" variant="outline">

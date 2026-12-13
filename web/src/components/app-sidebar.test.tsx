@@ -32,7 +32,10 @@ describe("AppSidebar", () => {
   it("marca a página atual", () => {
     show("/automacoes/nova", connected);
 
-    expect(screen.getByRole("link", { name: "Automações" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Automações" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(screen.getByRole("link", { name: "Visão geral" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Posts" })).toHaveAttribute("href", "/posts");
   });
@@ -55,7 +58,19 @@ describe("AppSidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Abrir ou fechar o menu" }));
     fireEvent.click(await screen.findByRole("link", { name: "Posts" }));
 
-    await waitFor(() => expect(screen.queryByRole("link", { name: "Posts" })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Posts" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("fala português nos controles do menu", () => {
+    show("/", connected);
+
+    expect(screen.queryByText(/Toggle Sidebar/)).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Toggle Sidebar")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Abrir ou fechar o menu" }).length,
+    ).toBeGreaterThan(1);
   });
 
   it("mostra quando não há conta", async () => {

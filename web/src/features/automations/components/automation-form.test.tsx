@@ -171,6 +171,48 @@ describe("AutomationForm", () => {
     expect(currentStep()).toContain("Mensagem");
   });
 
+  it("clique duplo em Continuar não salva sem passar pela revisão", async () => {
+    const sent = stubApi({ ...base, "PUT /api/automations/a1": { body: saved } });
+    renderScreen(<AutomationForm id="a1" initialValues={toForm(saved)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mensagem" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }), { detail: 1 });
+    await waitFor(() => expect(currentStep()).toContain("Revisar"));
+    // O segundo clique cai onde o "Continuar" estava.
+    fireEvent.click(screen.getByRole("button", { name: "Salvar automação" }), { detail: 2 });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent.map(({ call }) => call)).not.toContain("PUT /api/automations/a1");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("leva o foco ao título da etapa nova", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2, name: "Palavra" })).toHaveFocus(),
+    );
+    back();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2, name: "Post" })).toHaveFocus(),
+    );
+  });
+
+  it("põe o foco de novo no campo a cada tentativa com erro", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    await walkToReview();
+    const name = screen.getByLabelText("Nome da automação");
+
+    save();
+    await waitFor(() => expect(name).toHaveFocus());
+    screen.getByRole("button", { name: "Salvar automação" }).focus();
+    save();
+    await waitFor(() => expect(name).toHaveFocus());
+  });
+
   it("ao criar, só deixa ir às etapas já visitadas", () => {
     stubApi(base);
     renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
