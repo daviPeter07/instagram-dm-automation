@@ -14,4 +14,7 @@ public interface InstagramMessenger {
      * em até 7 dias. Nunca lança exceção: cada desfecho é um {@link SendResult}.
      */
     SendResult sendPrivateReply(TenantId tenantId, UUID accountId, String commentId, String text);
+
+    /** Resposta pública, embaixo do comentário. Nunca lança exceção: cada desfecho é um {@link SendResult}. */
+    SendResult replyToComment(TenantId tenantId, UUID accountId, String commentId, String text);
 }

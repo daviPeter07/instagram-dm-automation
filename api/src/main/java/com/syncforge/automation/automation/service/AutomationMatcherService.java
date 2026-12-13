@@ -8,6 +8,7 @@ import com.syncforge.automation.tenancy.TenantId;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,8 @@ class AutomationMatcherService implements AutomationMatcher {
     private static final Comparator<Automation> PRIORITY = Comparator
             .comparing(Automation::appliesToAllMedia)
             .thenComparing(Automation::getCreatedAt);
+
+    private static final String USERNAME = "{username}";
 
     private final AutomationRepository automations;
     private final DirectMessageComposer composer;
@@ -39,5 +42,14 @@ class AutomationMatcherService implements AutomationMatcher {
     public Optional<String> composeDirectMessage(TenantId tenantId, UUID automationId, String username) {
         return automations.findByIdAndTenantId(automationId, tenantId.value())
                 .map(automation -> composer.compose(automation.getDirectMessage(), username == null ? "" : username));
+    }
+
+    @Override
+    public Optional<String> composePublicReply(TenantId tenantId, UUID automationId, String username) {
+        return automations.findByIdAndTenantId(automationId, tenantId.value())
+                .map(Automation::getPublicReplies)
+                .filter(texts -> !texts.isEmpty())
+                .map(texts -> texts.get(ThreadLocalRandom.current().nextInt(texts.size()))
+                        .replace(USERNAME, username == null ? "" : username));
     }
 }

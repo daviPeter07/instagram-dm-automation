@@ -14,6 +14,7 @@ public final class TestData {
     /** Apaga tudo o que a fase 2B grava, na ordem das chaves estrangeiras. */
     public static void clean(JdbcTemplate jdbc) {
         jdbc.update("delete from message_logs");
+        jdbc.update("delete from public_replies");
         jdbc.update("delete from private_replies");
         jdbc.update("delete from leads");
         jdbc.update("delete from comment_events");

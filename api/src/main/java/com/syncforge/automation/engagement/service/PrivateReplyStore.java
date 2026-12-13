@@ -37,6 +37,7 @@ public class PrivateReplyStore {
     private final InstagramMessenger messenger;
     private final LeadRegistry leads;
     private final UsageRecorder usage;
+    private final PublicReplyStore publicReplies;
     private final EngagementProperties properties;
     private final Clock clock;
 
@@ -189,6 +190,8 @@ public class PrivateReplyStore {
         updateComment(tenantId, reply, "REPLIED", null);
         usage.countPrivateReply(tenantId, now);
         log(tenantId, reply, messageBytes, true, null);
+        publicReplies.queueAfterDirectMessage(
+                tenantId, reply.commentEventId(), reply.accountId(), reply.automationId(), reply.authorUsername());
     }
 
     /** A DM não saiu e pode sair depois. */
