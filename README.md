@@ -7,7 +7,7 @@
 
 🇧🇷 **Português** · [🇺🇸 English](#english)
 
-Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema envia **uma única** DM para quem comentou, com a mensagem que você escreveu para aquela automação. Link do produto e WhatsApp são opcionais. Por SyncForge.
+Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema envia **uma única** DM para quem comentou, com a mensagem que você escreveu para aquela automação. Link do produto, WhatsApp e uma resposta pública embaixo do comentário são opcionais. Por SyncForge.
 
 **Sumário:** [Como funciona](#como-funciona) · [Status](#status) · [Estrutura](#estrutura) · [Como rodar](#como-rodar) · [Variáveis de ambiente](#variáveis-de-ambiente) · [Conta do Instagram](#conta-do-instagram) · [Painel](#painel) · [Produção](#produção) · [Licença](#licença)
 
@@ -15,6 +15,7 @@ Automação de Instagram comentário → DM pela API oficial da Meta. Quando alg
 
 ```
 comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker ──► DM única com a sua mensagem
+                                                                 └──► resposta no comentário (opcional, depois da DM)
 ```
 
 1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, mensagem da DM (texto livre, com link e WhatsApp opcionais, e uma resposta no comentário, também opcional) e revisão.
@@ -26,8 +27,8 @@ comentário no post ──► webhook da Meta ──► fila (Postgres) ──�
 
 | | |
 |---|---|
-| ✅ Pronto | Conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez, envio da DM e resposta no comentário depois dela, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
-| 🚧 Falta testar | O webhook e a DM com a conta real: dependem da configuração do app na Meta (veja [Webhook de comentários](#webhook-de-comentários)) |
+| ✅ Pronto | Webhook e DM testados com a conta real (13/12/2026), conexão da conta, busca de posts, webhook de comentários, casamento da palavra-chave, regra da primeira vez, envio da DM e resposta no comentário depois dela, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| 🚧 Falta testar | A resposta no comentário com a conta real |
 | 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
@@ -50,7 +51,7 @@ Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A ra
 | `jobs` | Fila numa tabela do Postgres (`FOR UPDATE SKIP LOCKED`), worker, retry e dead-letter |
 | `tenancy` | Tenants. Por enquanto o tenant é sempre a SyncForge |
 | `common` | Tratamento de erros e configuração global |
-| `engagement` | Comentários recebidos, decisão de quem recebe a DM, envio e números da Visão geral |
+| `engagement` | Comentários recebidos, decisão de quem recebe a DM, envio da DM e da resposta no comentário, números da Visão geral |
 | `leads` | Quem pediu a DM de cada automação e de onde veio; garante a regra da primeira vez |
 | `notifications` | *(planejado)* Avisos de token expirando e taxa de falha alta |
 | `admin` | *(planejado)* Endpoints internos: saúde do token, eventos e falhas |
@@ -192,7 +193,7 @@ Guarde uma cópia de `TOKEN_ENCRYPTION_KEY`: sem ela o token gravado não pode s
 
 ## English
 
-Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it sends **a single** DM to the person who commented, with the message you wrote for that automation. A product link and WhatsApp are optional. By SyncForge.
+Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it sends **a single** DM to the person who commented, with the message you wrote for that automation. A product link, WhatsApp and a public reply under the comment are optional. By SyncForge.
 
 **Contents:** [How it works](#how-it-works) · [Status](#status-1) · [Layout](#layout) · [Running](#running) · [Environment variables](#environment-variables) · [Instagram account](#instagram-account) · [Panel](#panel) · [Production](#production) · [License](#license)
 
@@ -200,6 +201,7 @@ Instagram comment-to-DM automation built on Meta's official API. When someone co
 
 ```
 post comment ──► Meta webhook ──► queue (Postgres) ──► worker ──► one-time DM with your message
+                                                         └──► reply on the comment (optional, after the DM)
 ```
 
 1. You set up an automation in the panel, in 4 steps: post, keyword, DM message (free text, with an optional link and WhatsApp, plus an optional reply on the comment) and review.
@@ -211,8 +213,8 @@ post comment ──► Meta webhook ──► queue (Postgres) ──► worker 
 
 | | |
 |---|---|
-| ✅ Done | Account connection, post fetching, comment webhook, keyword matching, first-time rule, sending the DM and replying on the comment after it, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
-| 🚧 Not yet tested | The webhook and the DM with the real account: they depend on the Meta app setup (see [Comment webhook](#comment-webhook)) |
+| ✅ Done | Webhook and DM tested with the real account (2026-12-13), account connection, post fetching, comment webhook, keyword matching, first-time rule, sending the DM and replying on the comment after it, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| 🚧 Not yet tested | The reply on the comment with the real account |
 | 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
 ### Layout
@@ -235,7 +237,7 @@ Modular monolith: each package under `com.syncforge.automation` is a module. Oth
 | `jobs` | Queue in a Postgres table (`FOR UPDATE SKIP LOCKED`), worker, retries and dead-letter |
 | `tenancy` | Tenants. For now the tenant is always SyncForge |
 | `common` | Error handling and global configuration |
-| `engagement` | Received comments, who gets the DM, sending it, and the overview numbers |
+| `engagement` | Received comments, who gets the DM, sending the DM and the comment reply, and the overview numbers |
 | `leads` | Who asked for each automation's DM and where they came from; enforces the first-time rule |
 | `notifications` | *(planned)* Alerts for expiring tokens and high failure rates |
 | `admin` | *(planned)* Internal endpoints: token health, events and failures |
