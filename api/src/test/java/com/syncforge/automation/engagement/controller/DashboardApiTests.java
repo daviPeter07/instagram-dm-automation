@@ -116,9 +116,9 @@ class DashboardApiTests {
                 values (?, ?, ?, 'bia', ?, 'post-1', 'CONTACTED') returning id
                 """, UUID.class, SYNCFORGE.value(), account, operis, ownComment);
         jdbc.update("""
-                insert into private_replies (tenant_id, lead_id, comment_event_id, status, sent_at)
-                values (?, ?, ?, 'SENT', now())
-                """, SYNCFORGE.value(), lead, foreignComment);
+                insert into private_replies (tenant_id, lead_id, comment_event_id, instagram_account_id, status, sent_at)
+                values (?, ?, ?, ?, 'SENT', now())
+                """, SYNCFORGE.value(), lead, foreignComment, account);
 
         mvc.perform(get("/api/dashboard"))
                 .andExpect(jsonPath("$.totals.dmsSent").value(1))
@@ -224,9 +224,10 @@ class DashboardApiTests {
                 returning id
                 """, UUID.class, tenant, igAccount, automation, author, event, Timestamp.from(at));
         jdbc.update("""
-                insert into private_replies (tenant_id, lead_id, comment_event_id, status, sent_at, created_at, updated_at)
-                values (?, ?, ?, ?, ?, ?, ?)
-                """, tenant, lead, event, status, "SENT".equals(status) ? Timestamp.from(at) : null,
+                insert into private_replies (tenant_id, lead_id, comment_event_id, instagram_account_id, status, sent_at,
+                                             created_at, updated_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
+                """, tenant, lead, event, igAccount, status, "SENT".equals(status) ? Timestamp.from(at) : null,
                 Timestamp.from(at), Timestamp.from(at));
     }
 
