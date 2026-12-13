@@ -24,6 +24,7 @@ import { describedBy, Field } from "./field";
 import { FormSteps } from "./form-steps";
 import { KeywordInput } from "./keyword-input";
 import { PostPicker } from "./post-picker";
+import { PublicRepliesField } from "./public-replies-field";
 
 type AutomationFormProps = { id?: string; initialValues: FormValues };
 
@@ -109,6 +110,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
     }
   }
 
+  const replies = values.publicReplies.map((reply) => reply.trim()).filter(Boolean);
   const keywords = values.keywords.map((word) => word.toLocaleUpperCase("pt-BR"));
   const chosenPosts =
     values.target === "ALL_MEDIA" ? "Todos os posts" : plural(values.mediaIds.length);
@@ -309,6 +311,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
                   </Field>
                 </div>
               </details>
+              <PublicRepliesField control={control} errors={errors.publicReplies} />
             </div>
           )}
 
@@ -326,6 +329,21 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
                 </Summary>
                 <Summary label="Mensagem" onChange={() => goTo(2)} changeLabel="Alterar mensagem">
                   <span className="line-clamp-2 whitespace-pre-line">{values.dmText}</span>
+                </Summary>
+                <Summary
+                  label="No comentário"
+                  onChange={() => goTo(2, replies.length > 0 ? "publicReplies" : undefined)}
+                  changeLabel="Alterar resposta no comentário"
+                >
+                  {replies.length === 0 ? (
+                    <span className="text-muted-foreground">Não responde no comentário</span>
+                  ) : (
+                    <ul className="space-y-1">
+                      {replies.map((reply) => (
+                        <li key={reply}>{reply}</li>
+                      ))}
+                    </ul>
+                  )}
                 </Summary>
               </dl>
               <Field
@@ -392,6 +410,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
             <ConversationPreview
               account={data?.account?.username}
               keyword={values.keywords[0]}
+              publicReply={replies[0]}
               message={{
                 dmText: values.dmText,
                 productUrl: values.productUrl,

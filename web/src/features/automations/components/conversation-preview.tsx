@@ -9,11 +9,20 @@ import { useDmPreview, type DmPreviewInput } from "../hooks";
 type ConversationPreviewProps = {
   account?: string;
   keyword?: string;
+  /** Primeira resposta no comentário, se houver; {username} vira o nome do exemplo. */
+  publicReply?: string;
   message: DmPreviewInput;
 };
 
-/** A conversa como a pessoa vai ver: o comentário dela no post e a DM da conta. */
-export function ConversationPreview({ account, keyword, message }: ConversationPreviewProps) {
+const EXAMPLE_USERNAME = "maria";
+
+/** A conversa como a pessoa vai ver: o comentário dela no post, a resposta embaixo dele e a DM da conta. */
+export function ConversationPreview({
+  account,
+  keyword,
+  publicReply,
+  message,
+}: ConversationPreviewProps) {
   const { data, isError } = useDmPreview(useDebounced(message));
   const tooLong = data !== undefined && data.bytes > data.maxBytes;
 
@@ -27,8 +36,16 @@ export function ConversationPreview({ account, keyword, message }: ConversationP
         <div>
           <p className="mb-1 text-[#aab4d6]">No post</p>
           <p>
-            <b>maria</b> {keyword ? keyword.toLocaleUpperCase("pt-BR") : "a palavra-chave"}
+            <b>{EXAMPLE_USERNAME}</b>{" "}
+            {keyword ? keyword.toLocaleUpperCase("pt-BR") : "a palavra-chave"}
           </p>
+          {publicReply && (
+            <p data-testid="resposta" className="mt-2 ml-4 [overflow-wrap:anywhere]">
+              <b>{account ?? "sua conta"}</b>{" "}
+              {publicReply.replaceAll("{username}", EXAMPLE_USERNAME)}
+              <span className="block text-xs text-[#aab4d6]">Depois que a DM for entregue</span>
+            </p>
+          )}
         </div>
 
         <div>

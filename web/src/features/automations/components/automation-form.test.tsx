@@ -230,13 +230,74 @@ describe("AutomationForm", () => {
     expect(currentStep()).toContain("Palavra");
   });
 
-  it("a prévia mostra só a DM", async () => {
+  it("sem resposta no comentário, a prévia mostra só a DM", async () => {
     stubApi(base);
     renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
     next();
 
     expect(await screen.findByText(/Oi, maria!/)).toBeInTheDocument();
-    expect(screen.queryByText(/resposta pública/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("resposta")).not.toBeInTheDocument();
+  });
+
+  it("responde no comentário com até 3 textos e salva", async () => {
+    const sent = stubApi({ ...base, "POST /api/automations": { status: 201, body: { id: "a1" } } });
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+    await addKeyword("operis");
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+
+    const add = () => fireEvent.click(screen.getByRole("button", { name: "Adicionar resposta" }));
+    add();
+    fireEvent.change(screen.getByLabelText("Resposta 1"), {
+      target: { value: "Te chamei no direct, {username}!" },
+    });
+    add();
+    add();
+    expect(screen.queryByRole("button", { name: "Adicionar resposta" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remover resposta 3" }));
+    fireEvent.change(screen.getByLabelText("Resposta 2"), { target: { value: "Olha o direct!" } });
+
+    expect(screen.getByTestId("resposta")).toHaveTextContent("Te chamei no direct, maria!");
+
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Revisar"));
+    expect(screen.getByText("Olha o direct!")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nome da automação"), { target: { value: "Operis" } });
+    save();
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts"));
+    expect(sent.find(({ call }) => call === "POST /api/automations")?.body).toMatchObject({
+      publicReplies: ["Te chamei no direct, {username}!", "Olha o direct!"],
+    });
+  });
+
+  it("não deixa uma resposta no comentário passar de 300 caracteres", async () => {
+    stubApi(base);
+    renderScreen(
+      <AutomationForm initialValues={{ ...emptyForm("m1"), publicReplies: ["x".repeat(301)] }} />,
+    );
+    next();
+    await addKeyword("operis");
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+    next();
+
+    expect(await screen.findByText("Use até 300 caracteres por resposta")).toBeInTheDocument();
+    expect(currentStep()).toContain("Mensagem");
+  });
+
+  it("ao editar, mostra as respostas já gravadas", async () => {
+    stubApi(base);
+    renderScreen(
+      <AutomationForm
+        id="a1"
+        initialValues={toForm({ ...saved, publicReplies: ["Te chamei no direct!"] })}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mensagem" }));
+
+    expect(await screen.findByLabelText("Resposta 1")).toHaveValue("Te chamei no direct!");
   });
 
   it("só diz que um post foi apagado depois de carregar os posts, e deixa tirá-lo", async () => {

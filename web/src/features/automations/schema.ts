@@ -2,6 +2,10 @@ import { z } from "zod";
 
 import type { Automation, AutomationInput } from "./types";
 
+/** Respostas no comentário por automação; a API aceita o mesmo. */
+export const MAX_PUBLIC_REPLIES = 3;
+const MAX_REPLY_LENGTH = 300;
+
 /** Só o que dá para conferir sem a API. Conflitos, posts apagados e tamanho da DM são validados por ela. */
 export const automationSchema = z
   .object({
@@ -14,8 +18,11 @@ export const automationSchema = z
       .array(z.string())
       .min(1, "Informe ao menos uma palavra")
       .max(10, "Informe até 10 palavras"),
-    // Fora da tela: a resposta pública saiu do painel, mas as já gravadas são mantidas ao editar.
-    publicReplies: z.array(z.string()),
+    publicReplies: z
+      .array(
+        z.string().max(MAX_REPLY_LENGTH, `Use até ${MAX_REPLY_LENGTH} caracteres por resposta`),
+      )
+      .max(MAX_PUBLIC_REPLIES, `Informe até ${MAX_PUBLIC_REPLIES} respostas`),
     dmText: z.string().trim().min(1, "Escreva o texto da DM"),
     productUrl: z.string(),
     utmSource: z.string(),
