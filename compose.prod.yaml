@@ -57,6 +57,11 @@ services:
       META_TOKEN_ISSUED_AT: ${META_TOKEN_ISSUED_AT:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+      # O mesmo endereço precisa estar cadastrado na configuração de login da Meta.
+      META_OAUTH_REDIRECT_URI: https://${SITE_ADDRESS}/oauth/meta/callback
+      PANEL_URL: https://${SITE_ADDRESS}
     depends_on:
       db:
         condition: service_healthy
