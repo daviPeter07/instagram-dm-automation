@@ -19,7 +19,7 @@ export const STEPS = [
   {
     id: "message",
     title: "Mensagem",
-    description: "O que chega no direct de quem comentou.",
+    description: "O que chega no direct de quem comentou e, se quiser, a resposta no comentário.",
     fields: [
       "dmText",
       "productUrl",
@@ -28,6 +28,7 @@ export const STEPS = [
       "utmSource",
       "utmMedium",
       "utmCampaign",
+      "publicReplies",
     ],
   },
   {
@@ -42,6 +43,8 @@ export const LAST_STEP = STEPS.length - 1;
 
 /** Etapa onde o campo aparece. Campo desconhecido vai para a revisão, onde o erro geral é mostrado. */
 export function stepOfField(field: string) {
-  const index = STEPS.findIndex((step) => (step.fields as readonly string[]).includes(field));
+  // A API aponta um item da lista como "publicReplies[0]".
+  const name = field.replace(/[[.].*$/, "");
+  const index = STEPS.findIndex((step) => (step.fields as readonly string[]).includes(name));
   return index === -1 ? LAST_STEP : index;
 }

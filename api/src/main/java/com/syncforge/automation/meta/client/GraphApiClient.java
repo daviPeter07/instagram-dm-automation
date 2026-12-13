@@ -126,17 +126,29 @@ public class GraphApiClient {
 
     /** Resposta privada ao comentário. Nunca lança exceção: cada desfecho vira um {@link SendResult}. */
     public SendResult sendPrivateReply(String igUserId, String token, String commentId, String text) {
+        return send(token, uri -> uri.path("/{version}/{user}/messages").build(properties.version(), igUserId),
+                Map.of("recipient", Map.of("comment_id", commentId), "message", Map.of("text", text)),
+                SentMessage.class);
+    }
+
+    /** Resposta pública embaixo do comentário. Nunca lança exceção: cada desfecho vira um {@link SendResult}. */
+    public SendResult replyToComment(String token, String commentId, String text) {
+        return send(token, uri -> uri.path("/{version}/{comment}/replies").build(properties.version(), commentId),
+                Map.of("message", text), CreatedComment.class);
+    }
+
+    private SendResult send(
+            String token, Function<UriBuilder, URI> uri, Map<String, ?> body, Class<? extends SentId> answer) {
         String request;
         try {
-            request = json.writeValueAsString(
-                    Map.of("recipient", Map.of("comment_id", commentId), "message", Map.of("text", text)));
+            request = json.writeValueAsString(body);
         } catch (JacksonException e) {
-            return new SendResult.Rejected("Não deu para montar a DM");
+            return new SendResult.Rejected("Não deu para montar a mensagem");
         }
         ResponseEntity<String> response;
         try {
             response = http.post()
-                    .uri(uri -> uri.path("/{version}/{user}/messages").build(properties.version(), igUserId))
+                    .uri(uri)
                     .headers(headers -> headers.setBearerAuth(token))
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(request)
@@ -152,7 +164,7 @@ public class GraphApiClient {
         if (!response.getStatusCode().is2xxSuccessful()) {
             return new SendResult.Unknown("A Meta respondeu " + response.getStatusCode().value());
         }
-        return new SendResult.Sent(messageId(response.getBody()));
+        return new SendResult.Sent(sentId(response.getBody(), answer));
     }
 
     /**
@@ -196,16 +208,23 @@ public class GraphApiClient {
         return new SendResult.Unknown(reason);
     }
 
-    private String messageId(String body) {
+    private String sentId(String body, Class<? extends SentId> answer) {
         try {
-            return body == null ? null : json.readValue(body, SentMessage.class).messageId();
+            return body == null ? null : json.readValue(body, answer).sentId();
         } catch (JacksonException unreadable) {
             return null;
         }
     }
 
+    private interface SentId {
+        String sentId();
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record SentMessage(@JsonProperty("message_id") String messageId) {}
+    private record SentMessage(@JsonProperty("message_id") String sentId) implements SentId {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record CreatedComment(@JsonProperty("id") String sentId) implements SentId {}
 
     private <T> T get(Class<T> type, String token, Function<UriBuilder, URI> uri) {
         return call(HttpMethod.GET, type, token, uri);

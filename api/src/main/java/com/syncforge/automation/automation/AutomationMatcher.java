@@ -20,4 +20,13 @@ public interface AutomationMatcher {
      * @return vazio se a automação não existe mais
      */
     Optional<String> composeDirectMessage(TenantId tenantId, UUID automationId, String username);
+
+    /**
+     * A resposta no comentário: um dos textos da automação, sorteado, para as respostas não saírem todas iguais.
+     * {@code {username}} vira o nome de quem comentou.
+     *
+     * @param username de quem comentou; pode ser nulo
+     * @return vazio se a automação não existe mais ou não tem resposta no comentário
+     */
+    Optional<String> composePublicReply(TenantId tenantId, UUID automationId, String username);
 }
