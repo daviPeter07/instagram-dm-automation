@@ -20,8 +20,7 @@ public record AutomationRequest(
                                 @NotBlank(message = "A palavra não pode ficar vazia")
                                 @Size(max = 50, message = "Use até 50 caracteres por palavra") String>
                         keywords,
-        @NotNull(message = "Informe ao menos uma resposta")
-                @Size(min = 1, max = 3, message = "Informe de 1 a 3 respostas")
+        @Size(max = 3, message = "Informe até 3 respostas")
                 List<
                                 @NotBlank(message = "A resposta não pode ficar vazia")
                                 @Size(max = 300, message = "Use até 300 caracteres por resposta") String>
