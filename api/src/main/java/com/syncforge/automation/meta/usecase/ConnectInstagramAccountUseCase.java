@@ -5,13 +5,17 @@ import com.syncforge.automation.meta.dto.ConnectAccountResult;
 import com.syncforge.automation.meta.entity.InstagramAccount;
 import com.syncforge.automation.meta.repository.InstagramAccountRepository;
 import com.syncforge.automation.meta.service.MediaSyncRequester;
+import com.syncforge.automation.meta.service.WebhookSubscriptionRequester;
 import com.syncforge.automation.meta.service.TokenCipher;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Cria a conta ou troca o token dela. Um token mais antigo que o gravado é ignorado. Ao conectar, busca os posts. */
+/**
+ * Cria a conta ou troca o token dela. Um token mais antigo que o gravado é ignorado. Ao conectar, busca os
+ * posts e inscreve a conta nos avisos de comentário.
+ */
 @Service
 @RequiredArgsConstructor
 public class ConnectInstagramAccountUseCase {
@@ -19,6 +23,7 @@ public class ConnectInstagramAccountUseCase {
     private final InstagramAccountRepository accounts;
     private final TokenCipher cipher;
     private final MediaSyncRequester syncRequester;
+    private final WebhookSubscriptionRequester subscriptionRequester;
 
     @Transactional
     public ConnectAccountResult execute(ConnectAccountCommand command) {
@@ -34,7 +39,9 @@ public class ConnectInstagramAccountUseCase {
         requireValid(command.tokenIssuedAt());
 
         account.connect(command.username(), cipher.encrypt(command.accessToken()), command.tokenIssuedAt());
-        syncRequester.request(accounts.save(account));
+        InstagramAccount saved = accounts.save(account);
+        syncRequester.request(saved);
+        subscriptionRequester.request(saved);
         return ConnectAccountResult.CONNECTED;
     }
 

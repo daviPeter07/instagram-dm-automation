@@ -39,3 +39,8 @@ app:
       username: ${META_IG_USERNAME:}
       access-token: ${META_ACCESS_TOKEN:}
       token-issued-at: ${META_TOKEN_ISSUED_AT:}
+    webhook:
+      # Chave secreta do app (painel da Meta → Configurações do app → Básico). Sem ela, todo aviso é recusado.
+      app-secret: ${META_APP_SECRET:}
+      # Senha que você inventa e repete no painel da Meta ao configurar o webhook.
+      verify-token: ${META_WEBHOOK_VERIFY_TOKEN:}

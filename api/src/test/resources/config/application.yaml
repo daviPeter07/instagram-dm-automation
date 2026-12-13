@@ -2,3 +2,6 @@
 app:
   meta:
     token-encryption-key: dGVzdC1vbmx5LWluc2VjdXJlLWtleS0xMjM0NTY3ODk=
+    webhook:
+      app-secret: segredo-do-app-de-teste
+      verify-token: senha-do-webhook-de-teste

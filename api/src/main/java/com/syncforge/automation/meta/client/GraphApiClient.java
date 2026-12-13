@@ -5,7 +5,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -58,10 +60,21 @@ public class GraphApiClient {
         });
     }
 
+    /** Pede à Meta os avisos de comentário desta conta. O webhook precisa estar configurado no app. */
+    public void subscribeToComments(String igUserId, String token) {
+        call(HttpMethod.POST, Map.class, token, uri -> uri.path("/{version}/{user}/subscribed_apps")
+                .queryParam("subscribed_fields", "comments")
+                .build(properties.version(), igUserId));
+    }
+
     private <T> T get(Class<T> type, String token, Function<UriBuilder, URI> uri) {
+        return call(HttpMethod.GET, type, token, uri);
+    }
+
+    private <T> T call(HttpMethod method, Class<T> type, String token, Function<UriBuilder, URI> uri) {
         T body;
         try {
-            body = http.get().uri(uri).headers(headers -> headers.setBearerAuth(token)).retrieve().body(type);
+            body = http.method(method).uri(uri).headers(headers -> headers.setBearerAuth(token)).retrieve().body(type);
         } catch (RestClientResponseException e) {
             throw translate(e, token);
         } catch (RestClientException e) {
