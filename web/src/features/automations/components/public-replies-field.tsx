@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { useRef } from "react";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ type PublicRepliesFieldProps = {
 
 /** Respostas no comentário: opcionais, até 3. Cada pessoa recebe uma delas, sorteada. */
 export function PublicRepliesField({ control, errors }: PublicRepliesFieldProps) {
+  const addButton = useRef<HTMLButtonElement>(null);
+
   return (
     <fieldset
       className="space-y-3 rounded-lg border px-4 py-3"
@@ -61,7 +64,11 @@ export function PublicRepliesField({ control, errors }: PublicRepliesFieldProps)
                         variant="ghost"
                         size="icon"
                         aria-label={`Remover resposta ${index + 1}`}
-                        onClick={() => change(replies.filter((_, i) => i !== index))}
+                        onClick={() => {
+                          change(replies.filter((_, i) => i !== index));
+                          // O botão clicado some: o foco não pode se perder.
+                          requestAnimationFrame(() => addButton.current?.focus());
+                        }}
                       >
                         <X aria-hidden />
                       </Button>
@@ -75,7 +82,12 @@ export function PublicRepliesField({ control, errors }: PublicRepliesFieldProps)
                 );
               })}
               {replies.length < MAX_PUBLIC_REPLIES && (
-                <Button type="button" variant="outline" onClick={() => change([...replies, ""])}>
+                <Button
+                  ref={addButton}
+                  type="button"
+                  variant="outline"
+                  onClick={() => change([...replies, ""])}
+                >
                   <Plus aria-hidden />
                   Adicionar resposta
                 </Button>

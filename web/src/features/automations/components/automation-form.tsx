@@ -78,7 +78,8 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
       (best, field) => (stepOfField(field) < stepOfField(best) ? field : best),
       fields[0]!,
     );
-    goTo(stepOfField(first), first as keyof FormValues);
+    // "publicReplies[0]" vem da API; o foco vai para o campo da lista.
+    goTo(stepOfField(first), first.replace(/[[.].*$/, "") as keyof FormValues);
   }
 
   const submit = handleSubmit(

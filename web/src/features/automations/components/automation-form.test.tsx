@@ -272,6 +272,45 @@ describe("AutomationForm", () => {
     });
   });
 
+  it("leva ao campo a resposta no comentário que a API recusou", async () => {
+    stubApi({
+      ...base,
+      "POST /api/automations": {
+        status: 400,
+        body: {
+          detail: "Confira os campos destacados",
+          errors: [{ field: "publicReplies[0]", message: "Use até 300 caracteres por resposta" }],
+        },
+      },
+    });
+    renderScreen(<AutomationForm initialValues={{ ...emptyForm("m1"), publicReplies: ["Oi"] }} />);
+    await walkToReview();
+    fireEvent.change(screen.getByLabelText("Nome da automação"), { target: { value: "Operis" } });
+    save();
+
+    expect(await screen.findByText("Use até 300 caracteres por resposta")).toBeInTheDocument();
+    expect(currentStep()).toContain("Mensagem");
+    await waitFor(() => expect(screen.getByLabelText("Resposta 1")).toHaveFocus());
+  });
+
+  it("ao remover uma resposta, o foco vai para o botão de adicionar", async () => {
+    stubApi(base);
+    renderScreen(
+      <AutomationForm initialValues={{ ...emptyForm("m1"), publicReplies: ["Oi", "Olá"] }} />,
+    );
+    next();
+    await addKeyword("operis");
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Remover resposta 1" }));
+
+    expect(screen.getByLabelText("Resposta 1")).toHaveValue("Olá");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Adicionar resposta" })).toHaveFocus(),
+    );
+  });
+
   it("não deixa uma resposta no comentário passar de 300 caracteres", async () => {
     stubApi(base);
     renderScreen(
