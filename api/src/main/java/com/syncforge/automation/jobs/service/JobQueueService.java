@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -25,15 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class JobQueueService implements JobQueue {
 
     private final JobRepository jobs;
     private final JobMapper mapper;
-
-    JobQueueService(JobRepository jobs, JobMapper mapper) {
-        this.jobs = jobs;
-        this.mapper = mapper;
-    }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)

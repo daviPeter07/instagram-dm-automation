@@ -20,28 +20,19 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class MediaCatalogService implements MediaCatalog {
 
     private final InstagramAccountRepository accounts;
     private final InstagramMediaRepository media;
     private final MediaMapper mapper;
     private final MediaSyncRequester syncRequester;
-
-    MediaCatalogService(
-            InstagramAccountRepository accounts,
-            InstagramMediaRepository media,
-            MediaMapper mapper,
-            MediaSyncRequester syncRequester) {
-        this.accounts = accounts;
-        this.media = media;
-        this.mapper = mapper;
-        this.syncRequester = syncRequester;
-    }
 
     @Override
     @Transactional(readOnly = true)

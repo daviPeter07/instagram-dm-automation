@@ -2,3 +2,6 @@
 .env
 .env.prod
 *.log
+
+# Planos, design e guias: ficam só na máquina do Davi.
+docs/

@@ -4,7 +4,7 @@
 
 Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema responde publicamente e envia **uma única** DM com link e WhatsApp. Por SyncForge.
 
-O design completo está em [`docs/superpowers/specs/2026-12-12-automacao-instagram-design.md`](docs/superpowers/specs/2026-12-12-automacao-instagram-design.md).
+O design, os planos de cada fase e o guia de configuração da Meta ficam na pasta `docs/`, que não vai para o Git.
 
 ## Estrutura
 

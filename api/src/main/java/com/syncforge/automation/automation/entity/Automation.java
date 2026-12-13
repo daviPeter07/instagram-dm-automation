@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -28,8 +31,10 @@ import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "automations")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Automation {
 
+    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -37,9 +42,11 @@ public class Automation {
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
 
+    @Getter
     @Column(name = "instagram_account_id", nullable = false, updatable = false)
     private UUID accountId;
 
+    @Getter
     @Column(nullable = false)
     private String name;
 
@@ -47,10 +54,12 @@ public class Automation {
     @Column(nullable = false)
     private AutomationStatus status = AutomationStatus.PAUSED;
 
+    @Getter
     @Enumerated(EnumType.STRING)
     @Column(name = "match_type", nullable = false)
     private MatchType matchType;
 
+    @Getter
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AutomationTarget target;
@@ -67,6 +76,7 @@ public class Automation {
     @Column(name = "public_reply_texts", nullable = false, columnDefinition = "text[]")
     private List<String> publicReplies = new ArrayList<>();
 
+    @Getter
     @Embedded
     private DirectMessage directMessage;
 
@@ -77,10 +87,6 @@ public class Automation {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    protected Automation() {
-        // JPA
-    }
 
     public Automation(TenantId tenantId, UUID accountId) {
         this.tenantId = tenantId.value();
@@ -145,35 +151,11 @@ public class Automation {
         return sorted;
     }
 
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getAccountId() {
-        return accountId;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public MatchType getMatchType() {
-        return matchType;
-    }
-
-    public AutomationTarget getTarget() {
-        return target;
-    }
-
     public List<String> getMediaIds() {
         return List.copyOf(mediaIds);
     }
 
     public List<String> getPublicReplies() {
         return List.copyOf(publicReplies);
-    }
-
-    public DirectMessage getDirectMessage() {
-        return directMessage;
     }
 }

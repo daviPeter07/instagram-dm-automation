@@ -11,6 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -18,10 +21,12 @@ import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "jobs")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class JobEntity {
 
     private static final int DEFAULT_MAX_ATTEMPTS = 8;
 
+    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -29,9 +34,11 @@ public class JobEntity {
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
 
+    @Getter
     @Column(nullable = false, updatable = false)
     private String type;
 
+    @Getter
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, updatable = false)
     private String payload;
@@ -40,9 +47,11 @@ public class JobEntity {
     @Column(nullable = false)
     private JobStatus status = JobStatus.READY;
 
+    @Getter
     @Column(nullable = false)
     private int attempts;
 
+    @Getter
     @Column(name = "max_attempts", nullable = false)
     private int maxAttempts = DEFAULT_MAX_ATTEMPTS;
 
@@ -62,10 +71,6 @@ public class JobEntity {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    protected JobEntity() {
-        // JPA
-    }
 
     public JobEntity(TenantId tenantId, String type, String payload, Instant runAt) {
         this.tenantId = tenantId.value();
@@ -110,27 +115,7 @@ public class JobEntity {
         this.lockedUntil = null;
     }
 
-    public UUID getId() {
-        return id;
-    }
-
     public TenantId getTenantId() {
         return TenantId.of(tenantId);
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public String getPayload() {
-        return payload;
-    }
-
-    public int getAttempts() {
-        return attempts;
-    }
-
-    public int getMaxAttempts() {
-        return maxAttempts;
     }
 }

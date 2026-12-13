@@ -6,19 +6,16 @@ import com.syncforge.automation.jobs.JobOutcome;
 import com.syncforge.automation.meta.dto.SyncMediaPayload;
 import com.syncforge.automation.meta.usecase.AccountUnavailableException;
 import com.syncforge.automation.meta.usecase.SyncMediaUseCase;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
+@RequiredArgsConstructor
 public class SyncMediaJobHandler implements JobHandler {
 
     private final SyncMediaUseCase syncMedia;
     private final JsonMapper json;
-
-    SyncMediaJobHandler(SyncMediaUseCase syncMedia, JsonMapper json) {
-        this.syncMedia = syncMedia;
-        this.json = json;
-    }
 
     @Override
     public String type() {

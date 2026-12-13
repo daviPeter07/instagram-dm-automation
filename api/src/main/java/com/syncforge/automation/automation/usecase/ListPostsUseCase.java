@@ -9,22 +9,18 @@ import com.syncforge.automation.meta.MediaCatalog;
 import com.syncforge.automation.tenancy.TenantId;
 import java.util.List;
 import java.util.function.Predicate;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Posts da conta com as automações de cada um. */
 @Service
+@RequiredArgsConstructor
 public class ListPostsUseCase {
 
     private final MediaCatalog catalog;
     private final AutomationRepository automations;
     private final AutomationMapper mapper;
-
-    ListPostsUseCase(MediaCatalog catalog, AutomationRepository automations, AutomationMapper mapper) {
-        this.catalog = catalog;
-        this.automations = automations;
-        this.mapper = mapper;
-    }
 
     @Transactional(readOnly = true)
     public PostsResponse execute(TenantId tenantId) {

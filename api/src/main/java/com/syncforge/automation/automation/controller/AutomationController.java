@@ -14,6 +14,7 @@ import com.syncforge.automation.tenancy.TenantResolver;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/automations")
+@RequiredArgsConstructor
 class AutomationController {
 
     private final TenantResolver tenants;
@@ -35,21 +37,6 @@ class AutomationController {
     private final UpdateAutomationUseCase updateAutomation;
     private final ChangeAutomationStatusUseCase changeStatus;
     private final PreviewDirectMessageUseCase previewMessage;
-
-    AutomationController(
-            TenantResolver tenants,
-            FindAutomationsUseCase findAutomations,
-            CreateAutomationUseCase createAutomation,
-            UpdateAutomationUseCase updateAutomation,
-            ChangeAutomationStatusUseCase changeStatus,
-            PreviewDirectMessageUseCase previewMessage) {
-        this.tenants = tenants;
-        this.findAutomations = findAutomations;
-        this.createAutomation = createAutomation;
-        this.updateAutomation = updateAutomation;
-        this.changeStatus = changeStatus;
-        this.previewMessage = previewMessage;
-    }
 
     @GetMapping
     List<AutomationResponse> list() {

@@ -6,8 +6,8 @@ import com.syncforge.automation.meta.usecase.ConnectInstagramAccountUseCase;
 import com.syncforge.automation.tenancy.TenantResolver;
 import java.util.ArrayList;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -17,21 +17,14 @@ import org.springframework.util.StringUtils;
 /** Grava no banco a conta informada no ambiente. Roda só na API, para os dois processos não competirem. */
 @Component
 @Profile("!worker")
+@Slf4j
+@RequiredArgsConstructor
 class InstagramAccountSeeder implements ApplicationRunner {
-
-    private static final Logger log = LoggerFactory.getLogger(InstagramAccountSeeder.class);
     private static final int VARIABLE_COUNT = 4;
 
     private final SeedAccountProperties properties;
     private final TenantResolver tenants;
     private final ConnectInstagramAccountUseCase connectAccount;
-
-    InstagramAccountSeeder(
-            SeedAccountProperties properties, TenantResolver tenants, ConnectInstagramAccountUseCase connectAccount) {
-        this.properties = properties;
-        this.tenants = tenants;
-        this.connectAccount = connectAccount;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

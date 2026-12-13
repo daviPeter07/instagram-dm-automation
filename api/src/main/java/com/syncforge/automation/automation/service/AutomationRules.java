@@ -9,21 +9,17 @@ import com.syncforge.automation.tenancy.TenantId;
 import java.net.URI;
 import java.util.HashSet;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Regras que dependem de mais de um campo ou do que já está cadastrado. */
 @Service
+@RequiredArgsConstructor
 public class AutomationRules {
 
     private final AutomationRepository automations;
     private final MediaCatalog catalog;
     private final DirectMessageComposer composer;
-
-    AutomationRules(AutomationRepository automations, MediaCatalog catalog, DirectMessageComposer composer) {
-        this.automations = automations;
-        this.catalog = catalog;
-        this.composer = composer;
-    }
 
     public void check(TenantId tenantId, Automation automation) {
         checkKeywords(automation);

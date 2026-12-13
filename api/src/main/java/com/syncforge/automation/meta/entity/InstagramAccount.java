@@ -13,16 +13,21 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "instagram_accounts")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class InstagramAccount {
 
     /** Validade de um token de longa duração da Meta. */
     public static final Duration TOKEN_LIFETIME = Duration.ofDays(60);
 
+    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -30,12 +35,15 @@ public class InstagramAccount {
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private UUID tenantId;
 
+    @Getter
     @Column(name = "ig_user_id", nullable = false, unique = true, updatable = false)
     private String igUserId;
 
+    @Getter
     @Column(nullable = false)
     private String username;
 
+    @Getter
     @Column(name = "access_token_encrypted", nullable = false)
     private byte[] accessTokenEncrypted;
 
@@ -49,9 +57,11 @@ public class InstagramAccount {
     @Column(nullable = false)
     private AccountStatus status;
 
+    @Getter
     @Column(name = "last_error")
     private String lastError;
 
+    @Getter
     @Column(name = "media_synced_at")
     private Instant mediaSyncedAt;
 
@@ -62,10 +72,6 @@ public class InstagramAccount {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    protected InstagramAccount() {
-        // JPA
-    }
 
     public InstagramAccount(TenantId tenantId, String igUserId) {
         this.tenantId = tenantId.value();
@@ -114,31 +120,7 @@ public class InstagramAccount {
         return instant.equals(tokenIssuedAt);
     }
 
-    public byte[] getAccessTokenEncrypted() {
-        return accessTokenEncrypted;
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
     public TenantId getTenantId() {
         return TenantId.of(tenantId);
-    }
-
-    public String getIgUserId() {
-        return igUserId;
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public String getLastError() {
-        return lastError;
-    }
-
-    public Instant getMediaSyncedAt() {
-        return mediaSyncedAt;
     }
 }

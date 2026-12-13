@@ -3,21 +3,17 @@ package com.syncforge.automation.meta.service;
 import com.syncforge.automation.meta.repository.InstagramAccountRepository;
 import com.syncforge.automation.tenancy.TenantId;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
+@RequiredArgsConstructor
 public class AccountConnectionService {
 
-    private static final Logger log = LoggerFactory.getLogger(AccountConnectionService.class);
-
     private final InstagramAccountRepository accounts;
-
-    AccountConnectionService(InstagramAccountRepository accounts) {
-        this.accounts = accounts;
-    }
 
     /** Desconecta a conta, a menos que o token recusado já tenha sido trocado por outro. */
     @Transactional

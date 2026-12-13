@@ -8,21 +8,17 @@ import com.syncforge.automation.automation.repository.AutomationRepository;
 import com.syncforge.automation.automation.service.AutomationRules;
 import com.syncforge.automation.tenancy.TenantId;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class ChangeAutomationStatusUseCase {
 
     private final AutomationRepository automations;
     private final AutomationRules rules;
     private final AutomationMapper mapper;
-
-    ChangeAutomationStatusUseCase(AutomationRepository automations, AutomationRules rules, AutomationMapper mapper) {
-        this.automations = automations;
-        this.rules = rules;
-        this.mapper = mapper;
-    }
 
     @Transactional
     public AutomationResponse execute(TenantId tenantId, UUID id, boolean active) {

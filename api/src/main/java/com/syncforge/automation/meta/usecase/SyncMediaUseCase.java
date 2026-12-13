@@ -11,6 +11,7 @@ import com.syncforge.automation.meta.service.TokenCipher;
 import com.syncforge.automation.tenancy.TenantId;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
  * <p>Não abre transação aqui: a chamada à Meta pode demorar e não deve segurar uma conexão do banco.
  */
 @Service
+@RequiredArgsConstructor
 public class SyncMediaUseCase {
 
     private final InstagramAccountRepository accounts;
@@ -26,19 +28,6 @@ public class SyncMediaUseCase {
     private final GraphApiClient graphApi;
     private final MediaCatalogService catalog;
     private final AccountConnectionService connections;
-
-    SyncMediaUseCase(
-            InstagramAccountRepository accounts,
-            TokenCipher cipher,
-            GraphApiClient graphApi,
-            MediaCatalogService catalog,
-            AccountConnectionService connections) {
-        this.accounts = accounts;
-        this.cipher = cipher;
-        this.graphApi = graphApi;
-        this.catalog = catalog;
-        this.connections = connections;
-    }
 
     /** @throws AccountUnavailableException se não adianta tentar de novo com a conta como está */
     public void execute(TenantId tenantId, UUID accountId) {

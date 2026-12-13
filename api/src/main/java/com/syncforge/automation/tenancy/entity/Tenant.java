@@ -7,17 +7,24 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "tenants")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Tenant {
 
+    @Getter
     @Id
     private UUID id;
 
+    @Getter
     @Column(nullable = false, unique = true)
     private String slug;
 
+    @Getter
     @Column(nullable = false)
     private String name;
 
@@ -27,23 +34,7 @@ public class Tenant {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
-    protected Tenant() {
-        // JPA
-    }
-
     public TenantId tenantId() {
         return TenantId.of(id);
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getSlug() {
-        return slug;
-    }
-
-    public String getName() {
-        return name;
     }
 }

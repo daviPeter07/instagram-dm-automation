@@ -7,20 +7,17 @@ import com.syncforge.automation.automation.repository.AutomationRepository;
 import com.syncforge.automation.tenancy.TenantId;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class FindAutomationsUseCase {
 
     private final AutomationRepository automations;
     private final AutomationMapper mapper;
-
-    FindAutomationsUseCase(AutomationRepository automations, AutomationMapper mapper) {
-        this.automations = automations;
-        this.mapper = mapper;
-    }
 
     public List<AutomationResponse> all(TenantId tenantId) {
         return automations.findByTenantIdOrderByCreatedAtDesc(tenantId.value()).stream()

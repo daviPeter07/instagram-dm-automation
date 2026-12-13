@@ -9,8 +9,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Busca jobs na fila de tempos em tempos e roda cada um numa virtual thread.
@@ -18,9 +17,8 @@ import org.slf4j.LoggerFactory;
  * <p>Ao fechar, deixa de buscar e espera os jobs em andamento. O que não terminar a tempo volta
  * para a fila quando o lease vencer.
  */
+@Slf4j
 class PollingLoop implements AutoCloseable {
-
-    private static final Logger log = LoggerFactory.getLogger(PollingLoop.class);
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(20);
 
     private final JobQueueService queue;

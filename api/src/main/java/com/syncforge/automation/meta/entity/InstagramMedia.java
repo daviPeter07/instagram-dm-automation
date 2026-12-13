@@ -9,9 +9,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "instagram_media")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class InstagramMedia {
 
     @Id
@@ -24,11 +28,14 @@ public class InstagramMedia {
     @Column(name = "instagram_account_id", nullable = false, updatable = false)
     private UUID accountId;
 
+    @Getter
     @Column(name = "media_id", nullable = false, updatable = false)
     private String mediaId;
 
+    @Getter
     private String caption;
 
+    @Getter
     @Column(name = "media_type", nullable = false)
     private String mediaType;
 
@@ -38,9 +45,11 @@ public class InstagramMedia {
     @Column(name = "thumbnail_url")
     private String thumbnailUrl;
 
+    @Getter
     @Column(nullable = false)
     private String permalink;
 
+    @Getter
     @Column(name = "published_at", nullable = false)
     private Instant publishedAt;
 
@@ -49,10 +58,6 @@ public class InstagramMedia {
 
     @Column(name = "removed_at")
     private Instant removedAt;
-
-    protected InstagramMedia() {
-        // JPA
-    }
 
     public InstagramMedia(TenantId tenantId, UUID accountId, String mediaId) {
         this.tenantId = tenantId.value();
@@ -89,25 +94,5 @@ public class InstagramMedia {
             return thumbnailUrl;
         }
         return "VIDEO".equals(mediaType) ? null : mediaUrl;
-    }
-
-    public String getMediaId() {
-        return mediaId;
-    }
-
-    public String getCaption() {
-        return caption;
-    }
-
-    public String getMediaType() {
-        return mediaType;
-    }
-
-    public String getPermalink() {
-        return permalink;
-    }
-
-    public Instant getPublishedAt() {
-        return publishedAt;
     }
 }
