@@ -28,6 +28,9 @@ public interface JobRepository extends JpaRepository<JobEntity, UUID> {
     @QueryHints(@QueryHint(name = LOCK_TIMEOUT, value = SKIP_LOCKED))
     List<JobEntity> findByStatusAndLockedUntilBefore(JobStatus status, Instant now);
 
+    boolean existsByTenantIdAndTypeAndStatusAndRunAtLessThanEqual(
+            UUID tenantId, String type, JobStatus status, Instant now);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<JobEntity> findByIdAndStatusAndAttempts(UUID id, JobStatus status, int attempts);
 }

@@ -13,4 +13,7 @@ public interface JobQueue {
     UUID enqueue(TenantId tenantId, String type, Object payload);
 
     UUID enqueue(TenantId tenantId, String type, Object payload, Instant runAt);
+
+    /** Já existe um job deste tipo só esperando a vez? Não conta os agendados para mais tarde. */
+    boolean isWaiting(TenantId tenantId, String type);
 }

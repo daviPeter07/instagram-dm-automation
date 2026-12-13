@@ -26,6 +26,9 @@ Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A ra
 | `entity` | Entidades JPA |
 | `dto` | Entrada e saída de controllers e casos de uso |
 | `mapper` | Conversão entre entidade e DTO |
+| `client` | Chamadas a serviços externos |
+| `worker` | Jobs da fila e tarefas agendadas |
+| `exception` | Erros de negócio do módulo |
 | `config` | Propriedades e inicialização |
 
 Cada módulo só tem as subpastas de que precisa.
@@ -78,6 +81,13 @@ Preencha as quatro variáveis `META_*` em `api/.env` (veja `api/.env.example`) e
 
 Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API de novo. Um token mais antigo que o do banco é ignorado.
 
+## Painel
+
+- **Posts:** os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para definir palavra-chave, respostas públicas, texto da DM, link e WhatsApp.
+- **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
+
+A busca de posts roda no worker, então ele precisa estar no ar. O envio das respostas chega na fase 2B.
+
 ## Produção
 
 Só o Caddy fica exposto. Ele cuida do HTTPS e pede senha em tudo, menos no webhook e nas páginas públicas.
@@ -103,7 +113,7 @@ Instagram comment-to-DM automation built on Meta's official API. When someone co
 
 ### API modules
 
-Modular monolith: each package under `com.syncforge.automation` is a module. Other modules may only use what sits at its root; subpackages (`controller`, `usecase`, `service`, `repository`, `entity`, `dto`, `mapper`, `config`) are internal and created only when needed. Spring Modulith enforces this in the tests.
+Modular monolith: each package under `com.syncforge.automation` is a module. Other modules may only use what sits at its root; subpackages (`controller`, `usecase`, `service`, `repository`, `entity`, `dto`, `mapper`, `client`, `worker`, `exception`, `config`) are internal and created only when needed. Spring Modulith enforces this in the tests.
 
 ### Running
 
@@ -118,6 +128,13 @@ cd web && npm test                 # panel tests
 Fill in the four `META_*` variables in `api/.env` (see `api/.env.example`) and recreate the API with `docker compose up -d api`. `docker compose restart` does not pick up new variables. The token is stored encrypted.
 
 To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreate the API again. A token older than the stored one is ignored.
+
+### Panel
+
+- **Posts:** the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to set its keyword, public replies, DM text, link and WhatsApp.
+- **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
+
+Posts are fetched by the worker, so it must be running. Sending the replies arrives in phase 2B.
 
 ### Production
 

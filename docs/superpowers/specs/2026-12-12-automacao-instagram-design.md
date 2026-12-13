@@ -13,6 +13,10 @@ Automação própria, na API oficial da Meta: alguém comenta uma palavra-chave 
 
 **O robô age uma única vez por pessoa [Davi]:** só no primeiro comentário daquela pessoa com a palavra-chave. Depois disso ele não responde mais nada àquela pessoa — nem a novos comentários com a palavra, nem a mensagens no direct. A conversa a partir daí é humana, feita pelo app do Instagram.
 
+**“Uma vez por pessoa” vale por automação [Davi]:** quem comentar em dois posts com configurações diferentes recebe a DM de cada um, porque são ofertas diferentes.
+
+**A palavra-chave muda conforme o post [Davi]:** cada post ou reel pode ter a sua palavra, os seus textos e o seu link. Tudo isso se configura no painel; nada fica fixo no código. Ao conectar a conta, o sistema busca os posts dela para o Davi escolher em qual configurar.
+
 Por quê:
 - Não depender de ManyChat e similares.
 - Virar, no futuro, um produto vendável da SyncForge (SaaS multi-tenant).
@@ -23,7 +27,7 @@ Por quê:
 
 **Objetivos do MVP**
 1. Vincular a conta @syncforge.company (token configurado no servidor — ver §10).
-2. Cadastrar automações (palavra-chave + variações, mídia alvo, textos públicos, texto da DM com link/WhatsApp).
+2. Buscar os posts da conta ao conectar e configurar, por post, palavra-chave + variações, textos públicos e texto da DM com link/WhatsApp.
 3. Receber webhooks de comentário e, no primeiro comentário da pessoa com a palavra, responder em público + DM em até ~1 minuto.
 4. Painel, sem login de usuário, para o Davi e a Alessandra verem e editarem automações e verem leads, eventos e erros.
 5. Submeter o app ao App Review com o fluxo funcionando.
@@ -110,6 +114,7 @@ Todas com `id`, `tenant_id` (exceto as globais), `created_at`, `updated_at`.
 - `instagram_accounts` (ig_user_id único global, username, token criptografado, expires_at, status: ACTIVE / EXPIRING / DISCONNECTED, último erro)
 - `automations` (conta, nome, status ACTIVE/PAUSED, tipo de casamento EXACT/CONTAINS, alvo: ALL_MEDIA ou lista de media_ids, textos de resposta pública (2–3), texto da DM, link do produto, número e mensagem do WhatsApp, parâmetros UTM)
 - `automation_keywords` (automação, keyword normalizada)
+- `instagram_media` (conta, media_id, legenda, tipo, miniatura, permalink, publicado_em, sincronizado_em) — posts buscados da Meta para escolher no painel — **único (instagram_account_id, media_id)**
 - `comment_events` (conta, comment_id, media_id, autor ig id/username, texto, recebido_em, status: RECEIVED / IGNORED / MATCHED / REPLIED / FAILED, automação casada, motivo — ex.: “sem palavra-chave”, “pessoa já atendida”, “comentário com mais de 7 dias”) — **único (instagram_account_id, comment_id)**
 - `leads` (conta, automação, autor ig id, username, comentário e mídia de origem, status: PENDING / CONTACTED / FAILED / UNKNOWN / RESOLVED) — **único (automation_id, author_ig_id)**: é essa restrição que garante “uma vez por pessoa por automação”.
 - `private_replies` (lead, comment_event, status: PENDING / SENDING / SENT / UNKNOWN / FAILED, tentativas, erro) — **único (comment_event_id)**
@@ -124,7 +129,7 @@ Tokens: criptografados em repouso (AES-GCM com chave vinda de variável de ambie
 1. **Webhook `POST /webhooks/meta`**: valida `X-Hub-Signature-256`; grava payload bruto; para cada comentário, insere `comment_events` (conflito no único = duplicado → ignora) e enfileira job `PROCESS_COMMENT`; responde **200** imediatamente. `GET` do mesmo caminho responde ao `hub.challenge`. Só o campo `comments` é assinado; **mensagens do direct não são assinadas nem processadas** **[Proposta]** — o robô não responde DM.
 2. **Worker `PROCESS_COMMENT`**:
    - Ignora se: autor é a própria conta; comentário com mais de 7 dias; conta desconectada.
-   - Normaliza texto (minúsculas, sem acento, trim) e procura automação ACTIVE da conta cujo alvo inclua a mídia. Casamento: EXACT = texto normalizado igual a alguma keyword; CONTAINS = keyword aparece como palavra inteira. Primeira automação que casar vence (ordem por prioridade/criação). Sem casamento → `IGNORED`.
+   - Normaliza texto (minúsculas, sem acento, trim) e procura automação ACTIVE da conta cujo alvo inclua a mídia. Casamento: EXACT = texto normalizado igual a alguma keyword; CONTAINS = keyword aparece como palavra inteira. Automação do post específico vence a de todos os posts **[Proposta]**; entre iguais, vale prioridade e depois criação. Sem casamento → `IGNORED`.
    - **Regra da primeira vez [Davi]:** tenta inserir o `lead` (automação, autor). Se já existir → `IGNORED` (“pessoa já atendida”), **sem resposta pública e sem DM**. Só segue quem acabou de virar lead.
 3. **Resposta pública**: escolhe um dos textos (rotação aleatória) e responde ao comentário. Falha aqui não impede a DM.
 4. **Resposta privada (crítico)**:
@@ -148,10 +153,11 @@ Tokens: criptografados em repouso (AES-GCM com chave vinda de variável de ambie
 
 Next.js, **sem login de usuário [Davi]**. Telas:
 1. **Conta Instagram:** status da conexão e validade do token (sem botão de conectar nesta fase).
-2. **Automações:** lista (nome, status, palavras, contadores) e formulário (palavras, tipo de casamento, mídia alvo, textos públicos, texto da DM, link, WhatsApp, UTM). Contador de bytes no campo da DM e pré-visualização da mensagem final.
-3. **Leads:** lista com filtro por automação/status; detalhe com origem (post, comentário, horário) e link para o perfil no Instagram, para continuar a conversa no app.
-4. **Eventos e erros:** últimos comentários recebidos e o que aconteceu com cada um (com motivo); DMs `FAILED`/`UNKNOWN` com motivo legível e ação **“marcar como resolvido”** — não existe “reenviar” **[Proposta]**.
-5. **Métricas por automação:** comentários recebidos → casaram → pessoas novas → DM enviada → falhas.
+2. **Posts:** grade com os posts da conta (miniatura, legenda, data, palavra configurada) e botão “Atualizar posts”. Clicar num post abre a configuração dele.
+3. **Automações:** lista (nome, status, palavras, contadores) e formulário (palavras, tipo de casamento, mídia alvo, textos públicos, texto da DM, link, WhatsApp, UTM). Contador de bytes no campo da DM e pré-visualização da mensagem final.
+4. **Leads:** lista com filtro por automação/status; detalhe com origem (post, comentário, horário) e link para o perfil no Instagram, para continuar a conversa no app.
+5. **Eventos e erros:** últimos comentários recebidos e o que aconteceu com cada um (com motivo); DMs `FAILED`/`UNKNOWN` com motivo legível e ação **“marcar como resolvido”** — não existe “reenviar” **[Proposta]**.
+6. **Métricas por automação:** comentários recebidos → casaram → pessoas novas → DM enviada → falhas.
 
 **Proteção de acesso [Proposta]:** o painel e a API ficam em endereço público (o servidor precisa de HTTPS público para o webhook). Sem proteção, qualquer um que achar a URL edita as automações e vê os leads. Por isso o reverse proxy (Caddy) exige **uma senha compartilhada (HTTP Basic Auth)** em tudo, **exceto** `/webhooks/meta` e as páginas públicas de privacidade/termos/exclusão de dados. Zero código de autenticação no sistema; a senha fica no servidor. A API Java só é acessível pela rede interna do Compose e pelo proxy.
 
@@ -190,8 +196,9 @@ Canal do MVP **[Proposta]**: e-mail para o endereço da SyncForge, atrás de uma
 |---|---|
 | 0. Spike Meta | App criado; login e permissões confirmados; webhook de teste chegando via túnel; confirmar se resposta privada aceita botão de URL |
 | 1. Fundação | Projeto Spring Boot + Next, módulos, Flyway, tenancy fixa na SyncForge, fila/worker, Compose com Caddy + senha, seed do tenant e da conta |
-| 2. Núcleo | Cliente da Graph API, token configurado, webhook, casamento, regra da primeira vez, resposta pública + DM, idempotência, ritmo |
-| 3. Painel | Telas do painel, métricas, notificações |
+| 2A. Posts e configuração | Cliente da Graph API, busca dos posts ao conectar, cadastro de automações por post, telas de Posts e Automações |
+| 2B. Comentários e DM | Webhook, casamento, regra da primeira vez, resposta pública + DM, idempotência, ritmo |
+| 3. Painel | Telas de conta, leads, eventos e métricas; notificações |
 | 4. Submissão Meta | Business Verification + App Review (vídeo do fluxo funcionando, páginas de política) |
 | 5. Hardening | Renovação/alertas de token, limpeza de dados, testes que faltarem, deploy em produção |
 

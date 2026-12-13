@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -51,6 +52,9 @@ public class InstagramAccount {
     @Column(name = "last_error")
     private String lastError;
 
+    @Column(name = "media_synced_at")
+    private Instant mediaSyncedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -77,6 +81,27 @@ public class InstagramAccount {
         this.lastError = null;
     }
 
+    public void disconnect(String reason) {
+        this.status = AccountStatus.DISCONNECTED;
+        this.lastError = reason;
+    }
+
+    public void markMediaSynced(Instant startedAt) {
+        this.mediaSyncedAt = startedAt;
+    }
+
+    public boolean hasMediaSyncedAfter(Instant instant) {
+        return mediaSyncedAt != null && mediaSyncedAt.isAfter(instant);
+    }
+
+    public boolean isConnected() {
+        return status != AccountStatus.DISCONNECTED;
+    }
+
+    public boolean usesToken(byte[] encrypted) {
+        return Arrays.equals(accessTokenEncrypted, encrypted);
+    }
+
     public boolean belongsTo(TenantId tenant) {
         return tenantId.equals(tenant.value());
     }
@@ -91,5 +116,29 @@ public class InstagramAccount {
 
     public byte[] getAccessTokenEncrypted() {
         return accessTokenEncrypted;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public TenantId getTenantId() {
+        return TenantId.of(tenantId);
+    }
+
+    public String getIgUserId() {
+        return igUserId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public Instant getMediaSyncedAt() {
+        return mediaSyncedAt;
     }
 }

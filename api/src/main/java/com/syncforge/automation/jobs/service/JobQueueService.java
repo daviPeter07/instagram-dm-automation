@@ -47,6 +47,12 @@ public class JobQueueService implements JobQueue {
         return jobs.save(mapper.toEntity(tenantId, type, payload, runAt)).getId();
     }
 
+    @Override
+    public boolean isWaiting(TenantId tenantId, String type) {
+        return jobs.existsByTenantIdAndTypeAndStatusAndRunAtLessThanEqual(
+                tenantId.value(), type, JobStatus.READY, Instant.now());
+    }
+
     public List<Job> claim(int limit, Duration lease) {
         Instant now = Instant.now();
         List<JobEntity> ready =
