@@ -150,7 +150,10 @@ Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API
 
 ## Painel
 
-- **Posts:** os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para definir palavra-chave, respostas públicas, texto da DM, link e WhatsApp.
+O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
+
+- **Visão geral** (`/`): DMs enviadas, pessoas alcançadas, automações ativas e falhas em 7, 30 ou 90 dias, comparadas com o período anterior; DMs por dia e um gráfico por automação. Fica zerada até as DMs começarem a sair.
+- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto, link e WhatsApp) e revisão.
 - **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
 
 A busca de posts roda no worker, então ele precisa estar no ar. O envio das respostas chega na fase 2B.
@@ -304,7 +307,10 @@ To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreat
 
 ### Panel
 
-- **Posts:** the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to set its keyword, public replies, DM text, link and WhatsApp.
+The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
+
+- **Visão geral** (`/`): DMs sent, people reached, active automations and failures over 7, 30 or 90 days, compared with the previous period; DMs per day and a chart per automation. It stays at zero until DMs start going out.
+- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (text, link and WhatsApp) and review.
 - **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
 
 Posts are fetched by the worker, so it must be running. Sending the replies arrives in phase 2B.
