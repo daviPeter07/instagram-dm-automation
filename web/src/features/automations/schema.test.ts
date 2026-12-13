@@ -18,10 +18,10 @@ describe("formulário de automação", () => {
     const form = toForm(saved);
     expect(form.utmSource).toBe("");
     expect(form.utmMedium).toBe("");
-    expect(form.publicReplies).toEqual(["Te mandei no direct!", "", ""]);
+    expect(form.publicReplies).toEqual(["Te mandei no direct!"]);
   });
 
-  it("envia só as respostas preenchidas e o WhatsApp sem máscara", () => {
+  it("mantém as respostas públicas já gravadas e envia o WhatsApp sem máscara", () => {
     const input = toInput({ ...toForm(saved), whatsappNumber: "+55 (92) 99999-9999" });
     expect(input.publicReplies).toEqual(["Te mandei no direct!"]);
     expect(input.whatsappNumber).toBe("5592999999999");
@@ -37,5 +37,13 @@ describe("formulário de automação", () => {
     const fields = result.error?.issues.map((issue) => issue.path[0]);
     expect(fields).toEqual(["name", "keywords"]);
     expect(form.active).toBe(false);
+    expect(form.publicReplies).toEqual([]);
+  });
+
+  it("exige ao menos um post quando vale para posts escolhidos", () => {
+    const result = automationSchema.safeParse({ ...emptyForm(), name: "x", keywords: ["a"] });
+    expect(result.error?.issues.map((issue) => [issue.path[0], issue.message])).toEqual([
+      ["mediaIds", "Escolha ao menos um post"],
+    ]);
   });
 });
