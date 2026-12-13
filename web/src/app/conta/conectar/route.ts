@@ -16,9 +16,9 @@ function redirect(location: string | URL) {
  * Botão "Conectar Instagram": pede à API um endereço de login (com um state de uso único) e leva o navegador até
  * a Meta. Fica atrás da senha do painel, como o resto do painel.
  */
-export async function GET(request: Request) {
-  const failed = (reason: string) =>
-    redirect(new URL(`/conta?instagram=erro&motivo=${reason}`, request.url));
+export async function GET() {
+  // Endereço relativo: atrás do Caddy, request.url aponta para o servidor interno do Next.
+  const failed = (reason: string) => redirect(`/conta?instagram=erro&motivo=${reason}`);
   try {
     const response = await fetch(new URL("/api/instagram/login", serverEnv.API_INTERNAL_URL), {
       method: "POST",

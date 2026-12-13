@@ -61,6 +61,12 @@ describe("AccountScreen", () => {
     expect(screen.getByText(/nenhuma conta profissional/)).toBeInTheDocument();
   });
 
+  it("diz quais variáveis faltam quando o login não está configurado", async () => {
+    show(undefined, "?instagram=erro&motivo=nao-configurado");
+
+    expect(await screen.findByText(/META_APP_SECRET/)).toBeInTheDocument();
+  });
+
   it("tem uma explicação geral para erros desconhecidos", async () => {
     show(undefined, "?instagram=erro&motivo=qualquer-coisa");
 

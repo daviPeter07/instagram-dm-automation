@@ -11,14 +11,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const request = () => new Request("http://painel/conta/conectar");
-
 describe("Conectar Instagram", () => {
   it("pede o endereço de login à API e leva o navegador até a Meta", async () => {
     const login = "https://www.facebook.com/dialog/oauth?client_id=1&state=abc";
     upstream.mockResolvedValue(Response.json({ url: login }));
 
-    const response = await GET(request());
+    const response = await GET();
 
     const [url, init] = upstream.mock.calls[0]!;
     expect(String(url)).toBe("http://api:8080/api/instagram/login");
@@ -31,27 +29,25 @@ describe("Conectar Instagram", () => {
   it("volta para a tela Conta quando o login não está configurado", async () => {
     upstream.mockResolvedValue(Response.json({ status: 503 }, { status: 503 }));
 
-    const response = await GET(request());
+    const response = await GET();
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe(
-      "http://painel/conta?instagram=erro&motivo=nao-configurado",
-    );
+    expect(response.headers.get("location")).toBe("/conta?instagram=erro&motivo=nao-configurado");
   });
 
   it("volta para a tela Conta quando a API não responde", async () => {
     upstream.mockRejectedValue(new TypeError("fetch failed"));
 
-    const response = await GET(request());
+    const response = await GET();
 
-    expect(response.headers.get("location")).toBe("http://painel/conta?instagram=erro&motivo=api");
+    expect(response.headers.get("location")).toBe("/conta?instagram=erro&motivo=api");
   });
 
   it("não segue um endereço que não seja da Meta", async () => {
     upstream.mockResolvedValue(Response.json({ url: "https://golpe.exemplo/login" }));
 
-    const response = await GET(request());
+    const response = await GET();
 
-    expect(response.headers.get("location")).toBe("http://painel/conta?instagram=erro&motivo=api");
+    expect(response.headers.get("location")).toBe("/conta?instagram=erro&motivo=api");
   });
 });

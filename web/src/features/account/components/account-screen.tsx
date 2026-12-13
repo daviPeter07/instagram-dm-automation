@@ -23,7 +23,9 @@ const reasons: Record<string, string> = {
     "O login terminou sem nenhuma conta profissional do Instagram liberada. Na tela da Meta, marque a conta da SyncForge.",
   "conta-de-outro": "Essa conta do Instagram já está ligada a outro cliente do sistema.",
   "nao-configurado":
-    "Faltam variáveis no servidor: META_APP_ID, META_LOGIN_CONFIG_ID ou META_OAUTH_REDIRECT_URI.",
+    "Faltam variáveis no servidor: META_APP_ID, META_APP_SECRET, META_LOGIN_CONFIG_ID ou META_OAUTH_REDIRECT_URI.",
+  "nao-gravou":
+    "A Meta liberou a conta, mas o sistema não conseguiu gravá-la. Veja o log da API e tente de novo.",
   api: "O painel não conseguiu falar com a API. Tente de novo em instantes.",
 };
 const unknownReason = "Algo deu errado no caminho. Tente de novo.";

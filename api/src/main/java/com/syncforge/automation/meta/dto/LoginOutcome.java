@@ -9,7 +9,9 @@ public enum LoginOutcome {
     META_REFUSED("erro&motivo=meta-recusou"),
     NO_ACCOUNT("erro&motivo=sem-conta"),
     OWNED_BY_ANOTHER_TENANT("erro&motivo=conta-de-outro"),
-    NOT_CONFIGURED("erro&motivo=nao-configurado");
+    NOT_CONFIGURED("erro&motivo=nao-configurado"),
+    /** A Meta liberou a conta, mas gravar falhou (por exemplo, a chave de criptografia mudou). */
+    SAVE_FAILED("erro&motivo=nao-gravou");
 
     private final String query;
 

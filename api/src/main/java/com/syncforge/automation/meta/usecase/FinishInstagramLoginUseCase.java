@@ -75,9 +75,19 @@ public class FinishInstagramLoginUseCase {
         Instant expiresAt = token.expiresIn() == null || token.expiresIn() <= 0
                 ? null : now.plusSeconds(token.expiresIn());
         boolean connected = false;
+        boolean saveFailed = false;
         for (AssignedAccount account : accounts) {
-            ConnectAccountResult result = connectAccount.execute(new ConnectAccountCommand(
-                    tenant, account.id(), account.username(), token.accessToken(), now, expiresAt));
+            ConnectAccountResult result;
+            try {
+                result = connectAccount.execute(new ConnectAccountCommand(
+                        tenant, account.id(), account.username(), token.accessToken(), now, expiresAt));
+            } catch (RuntimeException e) {
+                // Só a classe: a mensagem de uma falha de criptografia ou do banco pode carregar dados.
+                log.error("Conta @{} liberada no login, mas não foi gravada: {}",
+                        account.username(), e.getClass().getSimpleName());
+                saveFailed = true;
+                continue;
+            }
             if (result == ConnectAccountResult.OWNED_BY_ANOTHER_TENANT) {
                 log.error("Conta @{} pertence a outro tenant; nada foi alterado", account.username());
             } else {
@@ -86,6 +96,9 @@ public class FinishInstagramLoginUseCase {
                         expiresAt == null ? ", com token que não vence" : ", com token válido até " + expiresAt);
             }
         }
-        return connected ? LoginOutcome.CONNECTED : LoginOutcome.OWNED_BY_ANOTHER_TENANT;
+        if (connected) {
+            return LoginOutcome.CONNECTED;
+        }
+        return saveFailed ? LoginOutcome.SAVE_FAILED : LoginOutcome.OWNED_BY_ANOTHER_TENANT;
     }
 }

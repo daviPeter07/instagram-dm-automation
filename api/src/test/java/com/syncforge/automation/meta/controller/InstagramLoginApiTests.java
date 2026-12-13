@@ -257,6 +257,32 @@ class InstagramLoginApiTests {
         assertThat(cipher.decrypt(stored)).isEqualTo("token-do-outro");
     }
 
+    @Test
+    void aFailureWhileSavingStillGoesBackToThePanel() throws Exception {
+        // Token gravado com outra chave e mais novo que o do login: ler o token gravado falha.
+        TestData.account(jdbc, SYNCFORGE.value(), TestData.IG_USER, new byte[] {1, 2, 3});
+        jdbc.update("update instagram_accounts set token_issued_at = now() + interval '1 day'");
+        metaAccepts(okJson("{\"access_token\": \"" + TOKEN + "\"}"));
+        metaLists("{\"data\": [{\"id\": \"" + TestData.IG_USER + "\", \"username\": \"syncforge.company\"}]}");
+
+        callback(state(loginUrl()), CODE).andExpect(redirectTo("erro&motivo=nao-gravou"));
+    }
+
+    @Test
+    void oneAccountFailingDoesNotHideTheOthers() throws Exception {
+        TestData.account(jdbc, SYNCFORGE.value(), TestData.IG_USER, new byte[] {1, 2, 3});
+        jdbc.update("update instagram_accounts set token_issued_at = now() + interval '1 day'");
+        metaAccepts(okJson("{\"access_token\": \"" + TOKEN + "\"}"));
+        metaLists("{\"data\": [{\"id\": \"" + TestData.IG_USER + "\", \"username\": \"syncforge.company\"},"
+                + " {\"id\": \"17841400000000099\", \"username\": \"syncforge.loja\"}]}");
+
+        callback(state(loginUrl()), CODE).andExpect(redirectTo("conectado"));
+
+        assertThat(jdbc.queryForObject(
+                "select status from instagram_accounts where ig_user_id = '17841400000000099'", String.class))
+                .isEqualTo("ACTIVE");
+    }
+
     private URI loginUrl() throws Exception {
         String body = mvc.perform(post("/api/instagram/login"))
                 .andExpect(status().isOk())
