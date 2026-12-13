@@ -53,10 +53,10 @@ case $got in
   *) fail "página pública não pede senha" "$got" ;;
 esac
 
-# Os erros da API são JSON com o caminho; os do painel são HTML.
+# Os erros da API são JSON (ProblemDetail); os do painel são HTML.
 body=$(curl -s --max-time 15 -X POST -H 'Accept: application/json' "$url/webhooks/meta")
 case $body in
-  *'"path":"/webhooks/meta"'*) ok "webhook chega à API sem senha" ;;
+  '{'*'"status":'*) ok "webhook chega à API sem senha" ;;
   *) fail "webhook chega à API sem senha" "$body" ;;
 esac
 

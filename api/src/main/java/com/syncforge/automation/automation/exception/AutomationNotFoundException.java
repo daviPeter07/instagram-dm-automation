@@ -1,6 +1,8 @@
 package com.syncforge.automation.automation.exception;
 
-public class AutomationNotFoundException extends RuntimeException {
+import com.syncforge.automation.common.exception.NotFoundException;
+
+public class AutomationNotFoundException extends NotFoundException {
 
     public AutomationNotFoundException() {
         super("Automação não encontrada");

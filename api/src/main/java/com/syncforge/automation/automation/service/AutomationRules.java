@@ -2,8 +2,8 @@ package com.syncforge.automation.automation.service;
 
 import com.syncforge.automation.automation.entity.Automation;
 import com.syncforge.automation.automation.entity.AutomationStatus;
-import com.syncforge.automation.automation.exception.InvalidAutomationException;
 import com.syncforge.automation.automation.repository.AutomationRepository;
+import com.syncforge.automation.common.exception.FieldValidationException;
 import com.syncforge.automation.meta.MediaCatalog;
 import com.syncforge.automation.tenancy.TenantId;
 import java.net.URI;
@@ -42,7 +42,7 @@ public class AutomationRules {
             Set<String> repeated = new HashSet<>(automation.getKeywords());
             repeated.retainAll(other.getKeywords());
             if (!repeated.isEmpty()) {
-                throw new InvalidAutomationException("keywords",
+                throw new FieldValidationException("keywords",
                         "“%s” já está ativa neste post, na automação “%s”"
                                 .formatted(repeated.iterator().next(), other.getName()));
             }
@@ -51,7 +51,7 @@ public class AutomationRules {
 
     private static void checkKeywords(Automation automation) {
         if (automation.getKeywords().contains("")) {
-            throw new InvalidAutomationException("keywords", "A palavra precisa ter letras, números ou emoji");
+            throw new FieldValidationException("keywords", "A palavra precisa ter letras, números ou emoji");
         }
     }
 
@@ -60,16 +60,16 @@ public class AutomationRules {
             return;
         }
         if (automation.getMediaIds().isEmpty()) {
-            throw new InvalidAutomationException("mediaIds", "Escolha ao menos um post");
+            throw new FieldValidationException("mediaIds", "Escolha ao menos um post");
         }
         if (!catalog.findKnownMediaIds(tenantId, automation.getMediaIds()).containsAll(automation.getMediaIds())) {
-            throw new InvalidAutomationException("mediaIds", "Um dos posts não é desta conta. Atualize os posts");
+            throw new FieldValidationException("mediaIds", "Um dos posts não é desta conta. Atualize os posts");
         }
     }
 
     private static void checkProductUrl(String url) {
         if (url != null && !isHttps(url)) {
-            throw new InvalidAutomationException("productUrl", "Use um link completo, começando com https://");
+            throw new FieldValidationException("productUrl", "Use um link completo, começando com https://");
         }
     }
 
@@ -85,7 +85,7 @@ public class AutomationRules {
     private void checkMessageSize(Automation automation) {
         int bytes = composer.maxBytes(automation.getDirectMessage());
         if (bytes > DirectMessageComposer.MAX_BYTES) {
-            throw new InvalidAutomationException("dmText",
+            throw new FieldValidationException("dmText",
                     "A mensagem com os links passa do limite do Instagram: %d de %d bytes"
                             .formatted(bytes, DirectMessageComposer.MAX_BYTES));
         }
