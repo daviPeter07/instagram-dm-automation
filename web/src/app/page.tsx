@@ -1,6 +1,14 @@
-import { PageHeader } from "@/components/page-header";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-/** Substituída pela Visão geral na tarefa seguinte. */
+import { DashboardScreen } from "@/features/dashboard/components/dashboard-screen";
+
+export const metadata: Metadata = { title: "Visão geral" };
+
 export default function OverviewPage() {
-  return <PageHeader title="Visão geral" />;
+  return (
+    <Suspense>
+      <DashboardScreen />
+    </Suspense>
+  );
 }
