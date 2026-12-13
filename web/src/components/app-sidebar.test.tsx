@@ -47,6 +47,16 @@ describe("AppSidebar", () => {
     expect(screen.getByText("Conectada")).toBeInTheDocument();
   });
 
+  it("leva da conta no rodapé para a tela Conta", async () => {
+    show("/", connected);
+
+    expect(await screen.findByText("@syncforge.company")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /@syncforge.company/ })).toHaveAttribute(
+      "href",
+      "/conta",
+    );
+  });
+
   it("mostra quando a conta caiu", async () => {
     show("/", { ...connected, connected: false });
 

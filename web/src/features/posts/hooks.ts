@@ -41,7 +41,7 @@ export function usePosts() {
   return { ...query, sync, syncing: sync.isPending || stillSyncing(query) };
 }
 
-/** Só a conta, para o menu. Usa o mesmo cache dos posts e não fica consultando de novo. */
+/** Só a conta, para o menu e a tela Conta. Usa o mesmo cache dos posts e não fica consultando de novo. */
 export function useAccount() {
   return useQuery({
     queryKey: postsKey,
