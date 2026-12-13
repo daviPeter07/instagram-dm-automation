@@ -94,7 +94,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
     (invalid: FieldErrors<FormValues>) => showErrorsOf(Object.keys(invalid)),
   );
 
-  // Enter num campo envia o formulário: antes da revisão, ele só avança.
+  // "Continuar" e Enter num campo enviam o formulário: antes da revisão, só avançam.
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     if (step < LAST_STEP) {
       event.preventDefault();
@@ -350,7 +350,7 @@ export function AutomationForm({ id, initialValues }: AutomationFormProps) {
               </Button>
             )}
             {step < LAST_STEP ? (
-              <Button type="button" size="lg" onClick={() => void next()}>
+              <Button type="submit" size="lg">
                 Continuar
               </Button>
             ) : (

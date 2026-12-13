@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { renderScreen, stubApi } from "@/test/render";
 
@@ -109,8 +110,7 @@ describe("AutomationForm", () => {
     next();
     await waitFor(() => expect(currentStep()).toContain("Mensagem"));
 
-    // Enter num campo de texto envia o formulário.
-    fireEvent.submit(screen.getByLabelText("Link do produto"));
+    await userEvent.type(screen.getByLabelText("Link do produto"), "https://syncforge.com{Enter}");
 
     await waitFor(() => expect(currentStep()).toContain("Revisar"));
     expect(sent.map(({ call }) => call)).not.toContain("POST /api/automations");
