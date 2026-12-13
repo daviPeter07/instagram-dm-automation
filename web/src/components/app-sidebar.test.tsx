@@ -1,6 +1,6 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Account } from "@/features/posts/types";
 import { renderScreen, stubApi } from "@/test/render";
 
@@ -9,15 +9,16 @@ import { AppSidebar } from "./app-sidebar";
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
-function show(path: string, account?: Account) {
+function show(path: string, account?: Account, phone = false) {
   pathname = path;
   vi.stubGlobal(
     "matchMedia",
-    vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    vi.fn(() => ({ matches: phone, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
   );
   stubApi({ "GET /api/posts": { body: { account, posts: [], generalAutomations: [] } } });
   renderScreen(
     <SidebarProvider>
+      <SidebarTrigger aria-label="Abrir ou fechar o menu" />
       <AppSidebar />
     </SidebarProvider>,
   );
@@ -47,6 +48,14 @@ describe("AppSidebar", () => {
     show("/", { ...connected, connected: false });
 
     expect(await screen.findByText("Desconectada")).toBeInTheDocument();
+  });
+
+  it("no celular, fecha a gaveta ao escolher uma página", async () => {
+    show("/", connected, true);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir ou fechar o menu" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Posts" }));
+
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Posts" })).not.toBeInTheDocument());
   });
 
   it("mostra quando não há conta", async () => {

@@ -17,6 +17,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 const pages = [
@@ -31,18 +32,23 @@ function isCurrent(href: string, pathname: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
+  // No celular o menu é uma gaveta: escolher uma página fecha a gaveta.
+  const { setOpenMobile } = useSidebar();
+  const close = () => setOpenMobile(false);
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/" />}>
+            <SidebarMenuButton size="lg" render={<Link href="/" onClick={close} />}>
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
                 <SyncForgeMark className="size-5" />
               </span>
               <span className="grid leading-tight">
-                <span className="font-bold tracking-tight text-sidebar-accent-foreground">SyncForge</span>
+                <span className="font-bold tracking-tight text-sidebar-accent-foreground">
+                  SyncForge
+                </span>
                 <span className="text-xs">Automação Instagram</span>
               </span>
             </SidebarMenuButton>
@@ -62,7 +68,13 @@ export function AppSidebar() {
                       <SidebarMenuButton
                         isActive={current}
                         tooltip={label}
-                        render={<Link href={href} aria-current={current ? "page" : undefined} />}
+                        render={
+                          <Link
+                            href={href}
+                            aria-current={current ? "page" : undefined}
+                            onClick={close}
+                          />
+                        }
                       >
                         <Icon aria-hidden />
                         <span>{label}</span>

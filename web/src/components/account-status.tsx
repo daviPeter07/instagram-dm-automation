@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { useAccount } from "@/features/posts/hooks";
 import { cn } from "@/lib/utils";
 
 /** Rodapé do menu: a conta do Instagram e se ela está respondendo. O aviso completo fica em Posts. */
 export function AccountStatus() {
   const { data: account, isPending } = useAccount();
+  const { setOpenMobile } = useSidebar();
 
   const state = isPending
     ? { label: "Verificando a conta", tone: "bg-sidebar-foreground/40" }
@@ -24,9 +30,9 @@ export function AccountStatus() {
         <SidebarMenuButton
           size="lg"
           tooltip={account ? `@${account.username}: ${state.label}` : state.label}
-          render={<Link href="/posts" />}
+          render={<Link href="/posts" onClick={() => setOpenMobile(false)} />}
         >
-          <span className="relative flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-xs font-bold uppercase text-sidebar-accent-foreground">
+          <span className="relative flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-xs font-bold text-sidebar-accent-foreground uppercase">
             {account?.username.slice(0, 2) ?? "ig"}
             <span
               aria-hidden
