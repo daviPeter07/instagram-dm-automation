@@ -41,6 +41,15 @@ export function usePosts() {
   return { ...query, sync, syncing: sync.isPending || stillSyncing(query) };
 }
 
+/** Só a conta, para o menu. Usa o mesmo cache dos posts e não fica consultando de novo. */
+export function useAccount() {
+  return useQuery({
+    queryKey: postsKey,
+    queryFn: ({ signal }) => api<PostsResponse>("/posts", { signal }),
+    select: (data) => data.account,
+  });
+}
+
 /** Terminou quando a data da última busca muda; depois de um minuto, desiste de esperar. */
 export function isSyncing(data: PostsResponse | undefined, waiting: Waiting, now: number) {
   return (

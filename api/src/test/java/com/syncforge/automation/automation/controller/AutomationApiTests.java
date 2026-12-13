@@ -124,6 +124,26 @@ class AutomationApiTests {
     }
 
     @Test
+    void createsAnAutomationWithoutPublicReplies() throws Exception {
+        Map<String, Object> body = request();
+        body.remove("publicReplies");
+
+        String id = create(body);
+
+        mvc.perform(get("/api/automations/{id}", id)).andExpect(jsonPath("$.publicReplies", hasSize(0)));
+    }
+
+    @Test
+    void acceptsAnEmptyListOfPublicReplies() throws Exception {
+        create(request(Map.of("publicReplies", List.of())));
+    }
+
+    @Test
+    void stillRejectsMoreThanThreePublicReplies() throws Exception {
+        expectError(request(Map.of("publicReplies", List.of("a", "b", "c", "d"))), "publicReplies");
+    }
+
+    @Test
     void invalidFieldsAreReportedByName() throws Exception {
         expectError(request(Map.of("name", " ")), "name");
         expectError(request(Map.of("keywords", List.of())), "keywords");

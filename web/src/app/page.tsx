@@ -1,11 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { PostsScreen } from "@/features/posts/components/posts-screen";
+import { DashboardScreen } from "@/features/dashboard/components/dashboard-screen";
 
-export default function HomePage() {
+export const metadata: Metadata = { title: "Visão geral" };
+
+export default function OverviewPage() {
   return (
     <Suspense>
-      <PostsScreen />
+      <DashboardScreen />
     </Suspense>
   );
 }

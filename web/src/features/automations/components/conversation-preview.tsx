@@ -9,17 +9,11 @@ import { useDmPreview, type DmPreviewInput } from "../hooks";
 type ConversationPreviewProps = {
   account?: string;
   keyword?: string;
-  reply?: string;
   message: DmPreviewInput;
 };
 
-/** A conversa como a pessoa vai ver: o comentário dela, a resposta pública e a DM. */
-export function ConversationPreview({
-  account,
-  keyword,
-  reply,
-  message,
-}: ConversationPreviewProps) {
+/** A conversa como a pessoa vai ver: o comentário dela no post e a DM da conta. */
+export function ConversationPreview({ account, keyword, message }: ConversationPreviewProps) {
   const { data, isError } = useDmPreview(useDebounced(message));
   const tooLong = data !== undefined && data.bytes > data.maxBytes;
 
@@ -35,13 +29,12 @@ export function ConversationPreview({
           <p>
             <b>maria</b> {keyword ? keyword.toLocaleUpperCase("pt-BR") : "a palavra-chave"}
           </p>
-          <p className="mt-2 border-l border-[#3a4a85] pl-4">
-            <b>{account ?? "sua conta"}</b> {reply || "a sua resposta pública"}
-          </p>
         </div>
 
         <div>
-          <p className="mb-1 text-[#aab4d6]">No direct</p>
+          <p className="mb-1 text-[#aab4d6]">
+            No direct, de {account ? `@${account}` : "sua conta"}
+          </p>
           <p
             data-testid="dm"
             className="rounded-2xl rounded-bl-sm bg-[#1f2a5c] px-4 py-3 leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"

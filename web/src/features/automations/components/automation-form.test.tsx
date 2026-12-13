@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { renderScreen, stubApi } from "@/test/render";
 
-import { emptyForm } from "../schema";
+import { emptyForm, toForm } from "../schema";
+import type { Automation } from "../types";
 import { AutomationForm } from "./automation-form";
 
 const push = vi.fn();
@@ -15,44 +17,129 @@ const base = {
   },
 };
 
-function fill() {
-  fireEvent.change(screen.getByLabelText("Nome da automação"), { target: { value: "Operis" } });
-  const keyword = screen.getByLabelText("Palavras que disparam a resposta");
-  fireEvent.change(keyword, { target: { value: "operis" } });
-  fireEvent.keyDown(keyword, { key: "Enter" });
-}
+const saved: Automation = {
+  id: "a1",
+  name: "Operis",
+  active: true,
+  matchType: "CONTAINS",
+  target: "SPECIFIC_MEDIA",
+  mediaIds: ["m1"],
+  keywords: ["operis"],
+  publicReplies: [],
+  dmText: "Oi!",
+};
+
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+const back = () => fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Salvar automação" }));
+const keywordField = () => screen.getByLabelText("Palavras que disparam a resposta");
+
+/** Título da etapa marcada na barra de etapas. */
+function currentStep() {
+  const steps = within(screen.getByRole("list", { name: "Etapas" }));
+  return steps.getAllByRole("listitem").find((item) => item.getAttribute("aria-current") === "step")
+    ?.textContent;
+}
+
+async function addKeyword(word: string) {
+  await waitFor(() => expect(currentStep()).toContain("Palavra"));
+  fireEvent.change(keywordField(), { target: { value: word } });
+  fireEvent.keyDown(keywordField(), { key: "Enter" });
+}
+
+/** Do começo até a revisão, com o post m1 e a palavra "operis". */
+async function walkToReview() {
+  next();
+  await addKeyword("operis");
+  next();
+  await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+  next();
+  await waitFor(() => expect(currentStep()).toContain("Revisar"));
+}
 
 beforeEach(() => push.mockReset());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AutomationForm", () => {
-  it("aponta o que falta sem chamar a API", async () => {
-    const sent = stubApi(base);
-    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
-    save();
+  it("pede o post antes de continuar", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm()} />);
+    next();
 
-    expect(await screen.findByText("Dê um nome à automação")).toBeInTheDocument();
-    expect(screen.getByText("Informe ao menos uma palavra")).toBeInTheDocument();
-    expect(sent.map(({ call }) => call)).not.toContain("POST /api/automations");
+    expect(await screen.findByText("Escolha ao menos um post")).toBeInTheDocument();
+    expect(currentStep()).toContain("Post");
   });
 
-  it("salva a automação do post e volta para a grade", async () => {
+  it("pede a palavra antes de continuar", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Palavra"));
+    next();
+
+    expect(await screen.findByText("Informe ao menos uma palavra")).toBeInTheDocument();
+    expect(currentStep()).toContain("Palavra");
+  });
+
+  it("percorre as quatro etapas e salva sem resposta pública", async () => {
     const sent = stubApi({ ...base, "POST /api/automations": { status: 201, body: { id: "a1" } } });
     renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
-    fill();
+    await walkToReview();
+
+    save();
+    expect(await screen.findByText("Dê um nome à automação")).toBeInTheDocument();
+    expect(sent.map(({ call }) => call)).not.toContain("POST /api/automations");
+
+    fireEvent.change(screen.getByLabelText("Nome da automação"), { target: { value: "Operis" } });
     save();
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/posts"));
     expect(sent.find(({ call }) => call === "POST /api/automations")?.body).toMatchObject({
       name: "Operis",
       keywords: ["operis"],
       mediaIds: ["m1"],
-      publicReplies: ["Te mandei no direct!"],
+      publicReplies: [],
     });
   });
 
-  it("mostra no campo o conflito que só a API conhece", async () => {
+  it("Enter num campo avança a etapa em vez de salvar", async () => {
+    const sent = stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+    await addKeyword("operis");
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+
+    await userEvent.type(screen.getByLabelText("Link do produto"), "https://syncforge.com{Enter}");
+
+    await waitFor(() => expect(currentStep()).toContain("Revisar"));
+    expect(sent.map(({ call }) => call)).not.toContain("POST /api/automations");
+  });
+
+  it("Enter no campo de palavras inclui a palavra e fica na etapa", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+    await addKeyword("operis");
+
+    expect(screen.getByRole("button", { name: "Remover operis" })).toBeInTheDocument();
+    expect(currentStep()).toContain("Palavra");
+  });
+
+  it("voltar mantém o que foi digitado", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+    await addKeyword("operis");
+    next();
+    await waitFor(() => expect(currentStep()).toContain("Mensagem"));
+    back();
+
+    await waitFor(() => expect(currentStep()).toContain("Palavra"));
+    expect(screen.getByRole("button", { name: "Remover operis" })).toBeInTheDocument();
+  });
+
+  it("leva de volta ao campo o conflito que só a API conhece", async () => {
     stubApi({
       ...base,
       "POST /api/automations": {
@@ -64,13 +151,92 @@ describe("AutomationForm", () => {
       },
     });
     renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
-    fill();
+    await walkToReview();
+    fireEvent.change(screen.getByLabelText("Nome da automação"), { target: { value: "Operis" } });
     save();
 
     expect(await screen.findByText("“operis” já está ativa neste post")).toBeInTheDocument();
-    expect(screen.getByLabelText("Palavras que disparam a resposta")).toBeInvalid();
-    expect(screen.getByLabelText("Palavras que disparam a resposta")).toHaveFocus();
+    expect(currentStep()).toContain("Palavra");
+    expect(keywordField()).toBeInvalid();
+    await waitFor(() => expect(keywordField()).toHaveFocus());
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("ao editar, deixa ir direto a qualquer etapa", async () => {
+    stubApi({ ...base, "PUT /api/automations/a1": { body: saved } });
+    renderScreen(<AutomationForm id="a1" initialValues={toForm(saved)} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mensagem" }));
+
+    expect(currentStep()).toContain("Mensagem");
+  });
+
+  it("clique duplo em Continuar não salva sem passar pela revisão", async () => {
+    const sent = stubApi({ ...base, "PUT /api/automations/a1": { body: saved } });
+    renderScreen(<AutomationForm id="a1" initialValues={toForm(saved)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mensagem" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }), { detail: 1 });
+    await waitFor(() => expect(currentStep()).toContain("Revisar"));
+    // O segundo clique cai onde o "Continuar" estava.
+    fireEvent.click(screen.getByRole("button", { name: "Salvar automação" }), { detail: 2 });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent.map(({ call }) => call)).not.toContain("PUT /api/automations/a1");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("leva o foco ao título da etapa nova", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2, name: "Palavra" })).toHaveFocus(),
+    );
+    back();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2, name: "Post" })).toHaveFocus(),
+    );
+  });
+
+  it("põe o foco de novo no campo a cada tentativa com erro", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    await walkToReview();
+    const name = screen.getByLabelText("Nome da automação");
+
+    save();
+    await waitFor(() => expect(name).toHaveFocus());
+    screen.getByRole("button", { name: "Salvar automação" }).focus();
+    save();
+    await waitFor(() => expect(name).toHaveFocus());
+  });
+
+  it("ao criar, só deixa ir às etapas já visitadas", () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+
+    expect(screen.getByRole("button", { name: "Revisar" })).toBeDisabled();
+  });
+
+  it("mostra na revisão o que foi escolhido, com atalho para alterar", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    await walkToReview();
+
+    expect(screen.getByText("OPERIS", { selector: "dd" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Alterar palavra" }));
+    expect(currentStep()).toContain("Palavra");
+  });
+
+  it("a prévia mostra só a DM", async () => {
+    stubApi(base);
+    renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
+    next();
+
+    expect(await screen.findByText(/Oi, maria!/)).toBeInTheDocument();
+    expect(screen.queryByText(/resposta pública/)).not.toBeInTheDocument();
   });
 
   it("só diz que um post foi apagado depois de carregar os posts, e deixa tirá-lo", async () => {
@@ -96,7 +262,12 @@ describe("AutomationForm", () => {
   it("mostra a prévia da API e avisa quando passa do limite", async () => {
     stubApi(base);
     renderScreen(<AutomationForm initialValues={emptyForm("m1")} />);
-    expect(await screen.findByText(/Oi, maria!/)).toBeInTheDocument();
-    expect(screen.getByText(/Passou do limite do Instagram em 10 bytes/)).toBeInTheDocument();
+    next();
+    await addKeyword("operis");
+    next();
+
+    expect(
+      await screen.findByText(/Passou do limite do Instagram em 10 bytes/),
+    ).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { LinkButton } from "@/components/link-button";
 import { Notice } from "@/components/notice";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -28,21 +29,22 @@ export function AutomationList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">
-          {mediaId ? "Automações deste post" : "Automações"}
-        </h1>
-        <div className="flex gap-2">
-          {mediaId && (
-            <Button variant="outline" size="lg" onClick={() => setMediaId(null)}>
-              Ver todas
-            </Button>
-          )}
-          <LinkButton href={`/automacoes/nova${mediaId ? `?post=${mediaId}` : ""}`}>
-            Nova automação
-          </LinkButton>
-        </div>
-      </div>
+      <PageHeader
+        title={mediaId ? "Automações deste post" : "Automações"}
+        description="Cada automação responde a uma palavra com uma DM."
+        actions={
+          <>
+            {mediaId && (
+              <Button variant="outline" size="lg" onClick={() => setMediaId(null)}>
+                Ver todas
+              </Button>
+            )}
+            <LinkButton href={`/automacoes/nova${mediaId ? `?post=${mediaId}` : ""}`}>
+              Nova automação
+            </LinkButton>
+          </>
+        }
+      />
 
       {error && !data ? (
         <Notice
@@ -62,7 +64,7 @@ export function AutomationList() {
         <Notice
           title="Nenhuma automação ainda"
           action={
-            <LinkButton href="/" variant="outline">
+            <LinkButton href="/posts" variant="outline">
               Escolher um post
             </LinkButton>
           }

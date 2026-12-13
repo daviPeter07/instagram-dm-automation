@@ -32,7 +32,9 @@ public class AutomationMapper {
                     request.mediaIds() == null ? List.of() : new LinkedHashSet<>(request.mediaIds()));
         }
         automation.answerWith(
-                request.publicReplies().stream().map(String::strip).toList(),
+                request.publicReplies() == null
+                        ? List.of()
+                        : request.publicReplies().stream().map(String::strip).toList(),
                 new DirectMessage(
                         request.dmText().strip(),
                         emptyToNull(request.productUrl()),

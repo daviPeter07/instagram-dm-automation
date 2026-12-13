@@ -28,6 +28,19 @@ describe("proxy do painel", () => {
     expect(await response.json()).toEqual({ id: "a1" });
   });
 
+  it("repassa a query string para a Visão geral", async () => {
+    upstream.mockResolvedValue(Response.json({}));
+
+    await GET(
+      new Request("http://painel/api/dashboard?days=7&zone=America%2FManaus"),
+      context("dashboard"),
+    );
+
+    expect(String(upstream.mock.calls[0]![0])).toBe(
+      "http://api:8080/api/dashboard?days=7&zone=America%2FManaus",
+    );
+  });
+
   it.each([[["actuator", "health"]], [["posts", "..", "..", "actuator"]], [["posts", "a/b"]]])(
     "recusa o caminho %j sem chamar a API",
     async (path) => {

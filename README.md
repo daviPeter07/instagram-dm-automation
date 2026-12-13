@@ -7,32 +7,28 @@
 
 🇧🇷 **Português** · [🇺🇸 English](#english)
 
-Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema responde publicamente e envia **uma única** DM com link e WhatsApp. Por SyncForge.
+Automação de Instagram comentário → DM pela API oficial da Meta. Quando alguém comenta a palavra-chave num post ou reel, o sistema envia **uma única** DM para quem comentou, com a mensagem que você escreveu para aquela automação. Link do produto e WhatsApp são opcionais. Por SyncForge.
 
 **Sumário:** [Como funciona](#como-funciona) · [Status](#status) · [Estrutura](#estrutura) · [Como rodar](#como-rodar) · [Variáveis de ambiente](#variáveis-de-ambiente) · [Conta do Instagram](#conta-do-instagram) · [Painel](#painel) · [Produção](#produção) · [Licença](#licença)
 
 ## Como funciona
 
 ```
-comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker
-                                                                 │
-                                       ┌─────────────────────────┴──────────────┐
-                                       ▼                                        ▼
-                            resposta pública no comentário        DM única com link e WhatsApp
+comentário no post ──► webhook da Meta ──► fila (Postgres) ──► worker ──► DM única com a sua mensagem
 ```
 
-1. Você cadastra no painel uma automação: palavra-chave, respostas públicas, texto da DM, link e WhatsApp.
+1. Você cadastra no painel uma automação, em 4 etapas: post, palavra-chave, mensagem da DM (texto livre, com link e WhatsApp opcionais) e revisão.
 2. A Meta avisa a API pelo webhook a cada comentário novo.
 3. A API coloca o trabalho numa fila guardada no próprio Postgres; o worker processa com retry.
-4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM, o worker responde no post e manda a DM.
+4. Se o comentário tem a palavra-chave e a pessoa ainda não recebeu a DM daquela automação, o worker manda a DM. Por enquanto o sistema não responde no comentário.
 
 ## Status
 
 | | |
 |---|---|
-| ✅ Pronto | Conexão da conta, busca de posts, cadastro de automações com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
+| ✅ Pronto | Conexão da conta, busca de posts, painel com menu lateral e Visão geral (números e gráficos), cadastro de automações em etapas com prévia da DM, ativar/pausar, fila com worker, deploy com HTTPS e senha |
 | 🚧 Fase 2B | Webhook, casamento da palavra-chave e envio das respostas |
-| 📋 Depois | Leads e métricas, avisos de token expirando e de falhas, endpoints internos |
+| 📋 Depois | Tela de leads, avisos de token expirando e de falhas, endpoints internos |
 
 ## Estrutura
 
@@ -54,8 +50,8 @@ Monólito modular: cada pacote em `com.syncforge.automation` é um módulo. A ra
 | `jobs` | Fila numa tabela do Postgres (`FOR UPDATE SKIP LOCKED`), worker, retry e dead-letter |
 | `tenancy` | Tenants. Por enquanto o tenant é sempre a SyncForge |
 | `common` | Tratamento de erros e configuração global |
-| `engagement` | *(fase 2B)* Comentários: regra da primeira vez, resposta pública e DM |
-| `leads` | *(planejado)* Quem recebeu a DM, origem e métricas |
+| `engagement` | Números da Visão geral. Na fase 2B: comentários, regra da primeira vez e envio da DM |
+| `leads` | *(planejado)* Quem recebeu a DM e de onde veio |
 | `notifications` | *(planejado)* Avisos de token expirando e taxa de falha alta |
 | `admin` | *(planejado)* Endpoints internos: saúde do token, eventos e falhas |
 
@@ -144,13 +140,18 @@ A `TOKEN_ENCRYPTION_KEY` de `api/.env.example` é pública e serve só para dese
 
 ## Conta do Instagram
 
+O app da Meta usa a **API do Instagram com login unificado** (`graph.facebook.com`), a única disponível para apps novos. O token é gerado no painel de desenvolvedor da Meta, em Instagram → Configuração da API com login unificado.
+
 Preencha as quatro variáveis `META_*` em `api/.env` (veja `api/.env.example`) e recrie a API com `docker compose up -d api`. Um `docker compose restart` não lê as variáveis novas. O token é gravado criptografado no banco.
 
 Para trocá-lo, mude `META_ACCESS_TOKEN` e `META_TOKEN_ISSUED_AT` e recrie a API de novo. Um token mais antigo que o do banco é ignorado.
 
 ## Painel
 
-- **Posts:** os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para definir palavra-chave, respostas públicas, texto da DM, link e WhatsApp.
+O menu lateral leva às três telas e mostra, no rodapé, se a conta do Instagram está conectada.
+
+- **Visão geral** (`/`): DMs enviadas, pessoas alcançadas, automações ativas e falhas em 7, 30 ou 90 dias, comparadas com o período anterior; DMs por dia e um gráfico por automação. Fica zerada até as DMs começarem a sair.
+- **Posts** (`/posts`): os posts da conta, buscados ao conectar, de hora em hora e pelo botão "Atualizar posts". Clique em um para criar a automação em 4 etapas: post, palavra, mensagem (texto livre, com link e WhatsApp opcionais) e revisão.
 - **Automações:** todas as configurações, com o botão de ativar ou pausar. Uma automação vale para posts escolhidos ou para todos; a do post específico tem prioridade.
 
 A busca de posts roda no worker, então ele precisa estar no ar. O envio das respostas chega na fase 2B.
@@ -177,32 +178,28 @@ Guarde uma cópia de `TOKEN_ENCRYPTION_KEY`: sem ela o token gravado não pode s
 
 ## English
 
-Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it replies publicly and sends **a single** DM with a link and WhatsApp. By SyncForge.
+Instagram comment-to-DM automation built on Meta's official API. When someone comments a keyword on a post or reel, it sends **a single** DM to the person who commented, with the message you wrote for that automation. A product link and WhatsApp are optional. By SyncForge.
 
 **Contents:** [How it works](#how-it-works) · [Status](#status-1) · [Layout](#layout) · [Running](#running) · [Environment variables](#environment-variables) · [Instagram account](#instagram-account) · [Panel](#panel) · [Production](#production) · [License](#license)
 
 ### How it works
 
 ```
-post comment ──► Meta webhook ──► queue (Postgres) ──► worker
-                                                         │
-                               ┌─────────────────────────┴──────────────┐
-                               ▼                                        ▼
-                    public reply to the comment         one-time DM with link and WhatsApp
+post comment ──► Meta webhook ──► queue (Postgres) ──► worker ──► one-time DM with your message
 ```
 
-1. You set up an automation in the panel: keyword, public replies, DM text, link and WhatsApp.
+1. You set up an automation in the panel, in 4 steps: post, keyword, DM message (free text, with an optional link and WhatsApp) and review.
 2. Meta notifies the API through the webhook on every new comment.
 3. The API puts the work on a queue stored in Postgres itself; the worker processes it with retries.
-4. If the comment has the keyword and the person has not had the DM yet, the worker replies on the post and sends the DM.
+4. If the comment has the keyword and the person has not had that automation's DM yet, the worker sends the DM. For now the system does not reply on the comment.
 
 ### Status
 
 | | |
 |---|---|
-| ✅ Done | Account connection, post fetching, automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
+| ✅ Done | Account connection, post fetching, panel with a sidebar and an overview (numbers and charts), step-by-step automation setup with DM preview, on/off switch, queue and worker, deployment with HTTPS and a password |
 | 🚧 Phase 2B | Webhook, keyword matching and sending the replies |
-| 📋 Later | Leads and metrics, alerts for expiring tokens and failures, internal endpoints |
+| 📋 Later | Leads screen, alerts for expiring tokens and failures, internal endpoints |
 
 ### Layout
 
@@ -224,8 +221,8 @@ Modular monolith: each package under `com.syncforge.automation` is a module. Oth
 | `jobs` | Queue in a Postgres table (`FOR UPDATE SKIP LOCKED`), worker, retries and dead-letter |
 | `tenancy` | Tenants. For now the tenant is always SyncForge |
 | `common` | Error handling and global configuration |
-| `engagement` | *(phase 2B)* Comments: first-time rule, public reply and DM |
-| `leads` | *(planned)* Who got the DM, where they came from, and metrics |
+| `engagement` | Overview numbers. In phase 2B: comments, first-time rule and sending the DM |
+| `leads` | *(planned)* Who got the DM and where they came from |
 | `notifications` | *(planned)* Alerts for expiring tokens and high failure rates |
 | `admin` | *(planned)* Internal endpoints: token health, events and failures |
 
@@ -298,13 +295,18 @@ The `TOKEN_ENCRYPTION_KEY` in `api/.env.example` is public and only meant for de
 
 ### Instagram account
 
+The Meta app uses the **Instagram API with Unified Login** (`graph.facebook.com`), the only one new apps can use. The token is generated in Meta's developer dashboard, under Instagram → API setup with Unified login.
+
 Fill in the four `META_*` variables in `api/.env` (see `api/.env.example`) and recreate the API with `docker compose up -d api`. `docker compose restart` does not pick up new variables. The token is stored encrypted.
 
 To replace it, change `META_ACCESS_TOKEN` and `META_TOKEN_ISSUED_AT` and recreate the API again. A token older than the stored one is ignored.
 
 ### Panel
 
-- **Posts:** the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to set its keyword, public replies, DM text, link and WhatsApp.
+The sidebar leads to the three screens and shows, at the bottom, whether the Instagram account is connected.
+
+- **Visão geral** (`/`): DMs sent, people reached, active automations and failures over 7, 30 or 90 days, compared with the previous period; DMs per day and a chart per automation. It stays at zero until DMs start going out.
+- **Posts** (`/posts`): the account's posts, fetched on connect, every hour and through the "Atualizar posts" button. Click one to create its automation in 4 steps: post, keyword, message (free text, with an optional link and WhatsApp) and review.
 - **Automações:** every configuration, with an on/off switch. An automation covers chosen posts or all of them; the one set on a specific post wins.
 
 Posts are fetched by the worker, so it must be running. Sending the replies arrives in phase 2B.

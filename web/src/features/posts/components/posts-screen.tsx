@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { LinkButton } from "@/components/link-button";
 import { Notice } from "@/components/notice";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/problem";
@@ -37,26 +38,26 @@ export function PostsScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Posts</h1>
-          <p className="text-sm text-muted-foreground">
-            {data?.account
-              ? `@${data.account.username}${
-                  data.account.lastSyncedAt
-                    ? `, atualizado em ${formatMoment(data.account.lastSyncedAt)}`
-                    : ""
-                }`
-              : "Escolha um post para definir a palavra e a mensagem dele."}
-          </p>
-        </div>
-        {data?.account?.connected && (
-          <Button variant="outline" size="lg" onClick={requestSync} disabled={syncing}>
-            <RefreshCw className={cn(syncing && "motion-safe:animate-spin")} aria-hidden />
-            {syncing ? "Atualizando posts" : "Atualizar posts"}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Posts"
+        description={
+          data?.account
+            ? `@${data.account.username}${
+                data.account.lastSyncedAt
+                  ? `, atualizado em ${formatMoment(data.account.lastSyncedAt)}`
+                  : ""
+              }`
+            : "Escolha um post para definir a palavra e a mensagem dele."
+        }
+        actions={
+          data?.account?.connected && (
+            <Button variant="outline" size="lg" onClick={requestSync} disabled={syncing}>
+              <RefreshCw className={cn(syncing && "motion-safe:animate-spin")} aria-hidden />
+              {syncing ? "Atualizando posts" : "Atualizar posts"}
+            </Button>
+          )
+        }
+      />
 
       {error && !data ? (
         <Notice
