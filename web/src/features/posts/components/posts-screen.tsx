@@ -9,6 +9,7 @@ import { Notice } from "@/components/notice";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConnectButton } from "@/features/account/components/connect-button";
 import { errorMessage } from "@/lib/api/problem";
 import { cn } from "@/lib/utils";
 
@@ -93,9 +94,8 @@ function Posts({ data, syncing }: { data: PostsResponse; syncing: boolean }) {
 
   if (!account) {
     return (
-      <Notice title="Nenhuma conta do Instagram conectada">
-        Preencha as variáveis <code>META_*</code> no servidor e suba a API de novo. Os posts
-        aparecem aqui em seguida.
+      <Notice title="Nenhuma conta do Instagram conectada" action={<ConnectButton />}>
+        Entre com a conta do Instagram da SyncForge. Os posts aparecem aqui em seguida.
       </Notice>
     );
   }
@@ -105,12 +105,13 @@ function Posts({ data, syncing }: { data: PostsResponse; syncing: boolean }) {
   return (
     <>
       {!account.connected && (
-        <Notice tone="error" title="A conta do Instagram foi desconectada">
+        <Notice
+          tone="error"
+          title="A conta do Instagram foi desconectada"
+          action={<ConnectButton again />}
+        >
           <p>{account.lastError}</p>
-          <p>
-            Gere um token novo no painel da Meta e atualize <code>META_ACCESS_TOKEN</code> e{" "}
-            <code>META_TOKEN_ISSUED_AT</code> no servidor.
-          </p>
+          <p>Conecte de novo para voltar a responder os comentários.</p>
         </Notice>
       )}
 

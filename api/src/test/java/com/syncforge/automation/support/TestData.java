@@ -25,6 +25,7 @@ public final class TestData {
         jdbc.update("delete from jobs");
         jdbc.update("delete from webhook_payloads");
         jdbc.update("delete from usage_records");
+        jdbc.update("delete from oauth_states");
         jdbc.update("delete from tenants where id <> ?", TestTenants.SYNCFORGE.value());
     }
 

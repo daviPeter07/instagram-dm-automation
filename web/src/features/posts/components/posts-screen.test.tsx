@@ -71,6 +71,10 @@ describe("PostsScreen", () => {
   it("explica como conectar quando não há conta", async () => {
     show({ account: undefined });
     expect(await screen.findByText(/Nenhuma conta do Instagram conectada/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Conectar Instagram" })).toHaveAttribute(
+      "href",
+      "/conta/conectar",
+    );
     expect(screen.queryByRole("button", { name: /Atualizar posts/ })).not.toBeInTheDocument();
   });
 
