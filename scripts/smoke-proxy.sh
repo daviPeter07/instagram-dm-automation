@@ -53,11 +53,12 @@ case $got in
   *) fail "página pública não pede senha" "$got" ;;
 esac
 
-# Os erros da API são JSON (ProblemDetail); os do painel são HTML.
-body=$(curl -s --max-time 15 -X POST -H 'Accept: application/json' "$url/webhooks/meta")
-case $body in
-  '{'*'"status":'*) ok "webhook chega à API sem senha" ;;
-  *) fail "webhook chega à API sem senha" "$body" ;;
+# Sem assinatura a API recusa com 403 e um ProblemDetail (JSON); um 401 ou HTML viria do Caddy ou do painel.
+got=$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$url/webhooks/meta")
+body=$(curl -s --max-time 15 -X POST -H 'Content-Type: application/json' -d '{}' "$url/webhooks/meta")
+case "$got $body" in
+  '403 {'*'"status":403'*) ok "webhook chega à API sem senha e exige assinatura" ;;
+  *) fail "webhook chega à API sem senha e exige assinatura" "$got $body" ;;
 esac
 
 if [ "$failures" -gt 0 ]; then
